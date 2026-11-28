@@ -1,11 +1,10 @@
-name: Deploy SANA NET to Firebase
+name: Deploy SANA NET Firestore Rules
 
 on:
   push:
     branches:
       - main
     paths:
-      - "functions/**"
       - "firestore.rules"
       - "firebase.json"
       - ".firebaserc"
@@ -16,11 +15,11 @@ permissions:
   contents: read
 
 concurrency:
-  group: firebase-production-deploy
+  group: sana-net-firestore-rules
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  deploy-rules:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -29,11 +28,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
-
-      - name: Install Cloud Functions dependencies
-        working-directory: functions
-        run: npm install --omit=dev
+          node-version: 22
 
       - name: Authenticate to Firebase
         env:
@@ -50,5 +45,5 @@ jobs:
         run: |
           node -e 'const fs = require("fs"); const p = process.env.GOOGLE_APPLICATION_CREDENTIALS; const c = JSON.parse(fs.readFileSync(p, "utf8")); if (!c.client_email) process.exit(1); console.log("Authenticated service account:", c.client_email);'
 
-      - name: Deploy Cloud Functions and Firestore rules
-        run: npx --yes firebase-tools deploy --project sana-net-hotsopt --only functions,firestore:rules --non-interactive
+      - name: Deploy Firestore rules only (Spark-compatible)
+        run: npx --yes firebase-tools deploy --project sana-net-hotsopt --only firestore:rules --non-interactive
