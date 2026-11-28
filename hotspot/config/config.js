@@ -20,9 +20,9 @@
     "enable-hot-blocker": 1,
     "clear-router-cookie": 1,
     "clear-hot-cookie": 1,
-    "block-time": 1,
-    "try-count": 6,
-    "warn-when": 5,
+    "block-time": 3,
+    "try-count": 7,
+    "warn-when": 6,
     "warn-message": "تحذير !! عدد محاولاتك الخاطئة اصبح {{tryCounter}} محاولات, عدد المحاولات المسموح بها هي {{tryCount}} محاولات فقط, عدد محاولاتك المتبقية {{restTryCount}} محاولات, سيتم حظرك لمدة {{blockTime}} دقائق اذا تجاوزت العدد المسموح للمحاولات",
     "price-button": true,
     "sell-point-button": true,
@@ -129,4 +129,4 @@
 
 });
 
-window.SANA_EXT_DEFAULT = (typeof config !== 'undefined' && config['sana-external']) ? config['sana-external'] : null;
+window.SANA_EXT_DEFAULT = (typeof hotspotConfig !== 'undefined' && hotspotConfig['sana-external']) ? hotspotConfig['sana-external'] : null;
