@@ -1,0 +1,14 @@
+Third-party OCR assets
+
+Tesseract.js 5.1.1
+Copyright (c) 2021, Tesseract.js contributors
+Licensed under Apache License 2.0. See LICENSE-tesseract.txt.
+
+Tesseract.js Core 5.1.1
+Copyright (c) Tesseract.js Core contributors
+Licensed under Apache License 2.0. See LICENSE-tesseract-core.txt.
+
+English trained data
+The eng.traineddata.gz file is from @tesseract.js-data/eng 1.0.0, 4.0.0_best_int,
+published by the Tesseract.js project and sourced from the Tesseract OCR project.
+The source repository's Apache License 2.0 is included in LICENSE-tessdata.txt.
