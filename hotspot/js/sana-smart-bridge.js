@@ -7,7 +7,7 @@
     const DEFAULT_EXT = {
         "api-base-url": "https://YOUR-SERVER-DOMAIN.com/api",
         "api-key": "SANA-SECRET-KEY-2026",
-        "test-mode": true,
+        "test-mode": false,
         "pages": {
             "login": {
                 "greetingMorning": "صباح الخير والبركة • لا إله إلا أنت سبحانك إني كنت من الظالمين",
@@ -56,6 +56,16 @@
             if (localSaved) EXT = Object.assign({}, EXT, JSON.parse(localSaved));
         } catch (e) {}
 
+        // Public settings are published by the authenticated admin panel.
+        try {
+            if (window.firebase && firebase.apps && firebase.apps.length) {
+                const snap = await firebase.firestore().collection("sanaNet").doc("publicSettings").get();
+                if (snap.exists) EXT = Object.assign({}, EXT, snap.data().settings || {});
+            }
+        } catch (e) {
+            console.warn("تعذر تحميل إعدادات سنا نت المنشورة:", e);
+        }
+
         if (!EXT["test-mode"] && EXT["api-base-url"] && !EXT["api-base-url"].includes("YOUR-SERVER")) {
             try {
                 const res = await fetch(`${EXT["api-base-url"]}/config/public`, {
@@ -69,7 +79,8 @@
 
     const SanaAPI = {
         async request(endpoint, payload = {}) {
-            if (EXT["test-mode"]) return this.mock(endpoint, payload);
+            if (EXT["test-mode"]) throw new Error("وضع التجربة متوقف. اربط الخدمة بسيرفر فعلي من لوحة الإدارة.");
+            if (!EXT["api-base-url"] || EXT["api-base-url"].includes("YOUR-SERVER")) throw new Error("هذه الخدمة غير مربوطة بسيرفر فعلي حالياً؛ لم يتم تنفيذ أي عملية وهمية.");
             const res = await fetch(`${EXT["api-base-url"]}${endpoint}`, {
                 method: "POST",
                 headers: {
@@ -78,7 +89,7 @@
                 },
                 body: JSON.stringify(payload)
             });
-            if (!res.ok) throw new Error("فشل الاتصال بالسيرفر الخارجي");
+            if (!res.ok) { let detail = ""; try { const body = await res.json(); detail = body.message || body.error || ""; } catch (e) {} throw new Error(detail || "فشل الاتصال بالسيرفر الخارجي (" + res.status + ")"); }
             return await res.json();
         },
         getDashboard: (phone) => SanaAPI.request("/user/dashboard", { phone }),
