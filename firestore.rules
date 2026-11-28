@@ -8,6 +8,11 @@ service cloud.firestore {
         && request.auth.uid == '0pBbrIWNTSNLk0MpWSbJilYVJKD2';
     }
 
+    match /sanaNet/publicSettings {
+      allow read: if true;
+      allow write: if isSanaAdmin();
+    }
+
     match /sanaNet/{document=**} {
       allow read, write: if isSanaAdmin();
     }
