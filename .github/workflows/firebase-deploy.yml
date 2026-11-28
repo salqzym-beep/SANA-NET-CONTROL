@@ -46,5 +46,9 @@ jobs:
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-service-account.json"
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-service-account.json" >> "$GITHUB_ENV"
 
+      - name: Verify Firebase service account identity
+        run: |
+          node -e 'const fs = require("fs"); const p = process.env.GOOGLE_APPLICATION_CREDENTIALS; const c = JSON.parse(fs.readFileSync(p, "utf8")); if (!c.client_email) process.exit(1); console.log("Authenticated service account:", c.client_email);'
+
       - name: Deploy Cloud Functions and Firestore rules
         run: npx --yes firebase-tools deploy --project sana-net-hotsopt --only functions,firestore:rules --non-interactive
