@@ -1,0 +1,1 @@
+document.getElementById('google-updates').addEventListener('change', function() { const command = this.checked ? this.value : 'disable-google'; fetch('/command', { method: 'POST', body: command }); });
