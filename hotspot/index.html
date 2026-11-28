@@ -1,0 +1,1265 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#c8b99f">
+    <title data-network-name>شبكة {{network-name}}</title>
+    <link rel="shortcut icon" type="image/x-icon" href="img/favicon.ico">
+    <meta http-equiv="pragma" content="no-cache">
+    <meta http-equiv="expires" content="-1">
+    <link rel="stylesheet" href="css/fontello.min.css">
+    <link rel="stylesheet" href="css/style.min.css">
+    <link rel="stylesheet" href="css/mhtrf1.css">
+    <link rel="stylesheet" href="css/speed.css">
+    <link rel="stylesheet" href="css/reference-login.css">
+    <link rel="stylesheet" href="css/home-design.css">
+    <link rel="stylesheet" href="css/video-login.css">
+    <link rel="stylesheet" href="css/status-design.css">
+    <link rel="stylesheet" href="css/sana-reference.css">
+    <link rel="stylesheet" href="css/sana-status-reference.css">
+    <link rel="stylesheet" href="css/sweetalert2.min.css">
+</head>
+<body translate="no">
+    <div class="container">
+        <div class="error-container">
+            <section class="error" role="alertdialog" aria-modal="true" aria-labelledby="error-title" aria-describedby="error">
+                <div class="fade-in">
+                    <span class="error-icon" aria-hidden="true">!</span>
+                    <h2 class="error-title" id="error-title">حدث خطأ</h2>
+                    <p id="error"></p>
+                </div>
+            </section>
+        </div>
+        <div class="screen">
+            <div class="screen-content">
+                <div class="login" id="login" style="visibility: hidden">
+                    <main class="login-card">
+                    <header class="network-hero">
+                        <button class="theme-toggle" type="button" aria-label="تفعيل الوضع الليلي" aria-pressed="false" title="تفعيل الوضع الليلي">
+                            <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20.2 15.1A8.5 8.5 0 0 1 8.9 3.8 8.6 8.6 0 1 0 20.2 15.1Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                            <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                        </button>
+                        <div class="hero-mark" role="img" aria-label="شعار شبكة سنا نت">
+                            <img class="hero-logo" src="img/sana-logo-transparent.png" alt="">
+                        </div>
+                        <div class="hero-brand">
+                            <span class="hero-network-name">SANA NET</span>
+                            <span class="hero-network-slogan">شبكة سنا الفضائية — لسنا الوحيدون ولكننا قوة القوة</span>
+                            <span class="hero-greeting"><span>صباح الخير والبركة</span><span class="greeting-separator">•</span><span data-rotating-remembrance>استغفر الله العظيم وأتوب إليه</span></span>
+                        </div>
+                    </header>
+                    <div class="network-ticker" role="note">
+                        <p>قال تعالى: (يعلم خائنة الأعين وما تخفي الصدور) — احذر يا من خلوت بالشبكة وما درى، فالله يراك ويعلم ما خفي وما جرى.</p>
+                    </div>
+
+                    <label class="auto-refresh-option" for="auto-refresh">
+                        <svg class="auto-refresh-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        <span class="auto-refresh-copy">ايقاف تحديثات قوقل التلقائية</span>
+                        <input id="auto-refresh" type="checkbox" role="switch" aria-label="ايقاف تحديثات قوقل التلقائية" value="choose-auto-refresh" aria-checked="false">
+                        <span class="auto-refresh-track" aria-hidden="true"></span>
+                    </label>
+
+                    <section class="speed-card" aria-labelledby="speed-heading">
+                        <div class="speed-card-heading">
+                            <span class="speed-heading-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" focusable="false"><path d="M13 2 4 14h6l-1 8 11-13h-7l2-7z"/></svg>
+                            </span>
+                            <div class="speed-heading-copy">
+                                <h2 id="speed-heading">اختر السرعة المناسبة لك</h2>
+                                <p>اختر السرعة المناسبة لك</p>
+                            </div>
+                            <span class="speed-check" aria-hidden="true">✓</span>
+                        </div>
+                        <div class="speed-options" role="group" aria-label="اختر سرعة الإنترنت">
+                            <button type="button" class="speed-choice speed-normal" data-speed-choice data-speed-value="55987b0d-ca6d-464f-93c8-db9ac4a08222" data-speed-label="خفيفة" aria-pressed="false">جيدة</button>
+                            <button type="button" class="speed-choice speed-medium" data-speed-choice data-speed-value="55987b0d-ca6d-464f-93c8-db9ac4a08000" data-speed-label="متوسطة" aria-pressed="false">متوسطة</button>
+                            <button type="button" class="speed-choice speed-highest" data-speed-choice data-speed-value="55987b0d-ca6d-464f-93c8-db9ac4a08312" data-speed-label="عالية جداً" aria-pressed="false">قوة القوة</button>
+                        </div>
+                        <p class="speed-choice-status" id="speed-choice-status" role="status" aria-live="polite"></p>
+                    </section>
+
+                    <form class="login-form" name="login">
+                        <div class="login-field card-field">
+                            <button type="button" class="card-input-icon card-scan-toggle" aria-label="مسح البطاقة بالكاميرا" title="مسح البطاقة بالكاميرا">
+                                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.2-1.6h5.6L15.5 7h3A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5v-9Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.2" stroke="currentColor" stroke-width="1.8"/></svg>
+                            </button>
+                            <button type="button" class="card-input-icon card-history-toggle" aria-label="عرض آخر الكروت المدخلة" aria-expanded="false" aria-controls="card-history-list">
+                                <svg viewBox="0 0 24 24" fill="none"><rect x="5" y="4" width="14" height="17" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M9 4.5v-1h6v1M9 10h6m-6 4h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                            </button>
+                            <button type="button" class="card-input-icon password-visibility-toggle" data-password-toggle aria-label="إظهار رمز الكرت" aria-pressed="false">
+                                <svg class="eye-visible-icon" viewBox="0 0 24 24" fill="none"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="2.5" stroke="currentColor" stroke-width="1.8"/></svg>
+                                <svg class="eye-hidden-icon" viewBox="0 0 24 24" fill="none"><path d="m3 3 18 18M10.6 6.2A10.7 10.7 0 0 1 12 6c6.1 0 9.5 6 9.5 6a17 17 0 0 1-3.1 3.6M6.2 6.3C3.8 8 2.5 12 2.5 12s3.4 6 9.5 6c1 0 1.9-.2 2.7-.5M9.9 9.9a3 3 0 0 0 4.2 4.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                            </button>
+                            <input name="username" class="login-input" placeholder="أدخل رقم الكرت هنا" aria-label="رقم الكرت" username-field improve-input autocomplete="off">
+                            <div class="card-history-dropdown" id="card-history-list" role="group" aria-label="آخر الكروت المدخلة" hidden></div>
+                        </div>
+                        <button class="button login-submit" parent-id="status" enable-hot-cookie>
+                            <span class="button-text">تسجيل الدخول للإنترنت</span>
+                            <span class="button-icon" aria-hidden="true">←</span>
+                        </button>
+                        <button type="button" class="emergency-loan-button" parent-id="loan" data-loan-button aria-label="طوارئ سناء، عرض الشروط والتفعيل">
+                            <span class="emergency-loan-title">🆘 طوارئ سناء (2 دقائق مجاناً)</span>
+                            <span class="emergency-loan-description">اضغط هنا للاطلاع على الشروط والتفعيل</span>
+                        </button>
+                        <select id="speed" name="speed" class="native-speed-select" aria-label="سرعة الاتصال" tabindex="-1">
+                            
+                            <option value="55987b0d-ca6d-464f-93c8-db9ac4a08222">سرعة جيدة</option>
+                            <option value="55987b0d-ca6d-464f-93c8-db9ac4a08000">سرعة متوسطة</option>
+                            <option value="55987b0d-ca6d-464f-93c8-db9ac4a08312">سرعة قوة القوة</option>
+                        </select>
+                        <div class="login-field password-field">
+                            <i class="login-icon fas icon-lock"></i>
+                            <input type="hidden" name="password" class="login-input" placeholder="ادخل كلمة السر هنا" improve-input>
+                        </div>
+                    </form>
+                    <button type="button" class="sell-point-icon sell-point-shortcut" data-sell-point-button aria-haspopup="dialog" aria-controls="sell-point-dialog">
+                        <svg class="sell-point-shortcut-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="10" r="2.5" stroke="currentColor" stroke-width="1.8"/></svg>
+                        <span>نقاط بيع الكروت</span>
+                    </button>
+                    <section class="card-catalog" aria-labelledby="card-catalog-heading">
+                        <div class="card-catalog-heading">
+                            <span class="catalog-icon" aria-hidden="true">▤</span>
+                            <div>
+                                <h2 id="card-catalog-heading">فئات الكروت المتاحة</h2>
+                            </div>
+                        </div>
+                        <div class="card-catalog-grid" id="card-catalog-grid" aria-live="polite"></div>
+                    </section>
+                    <div class="social-login network-info" id="network-info">
+                        <div class="utility-actions">
+                            <button class="price-icon" parent-id="price" data-price-button>
+                                <span class="utility-action-icon price-action-icon" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none"><path d="M12 3v18m4-13.5C16 6.1 14.3 5 12 5 9.6 5 8 6.2 8 8s1.4 2.8 4 3.5 4 1.5 4 3.5-1.7 4-4 4-4-1-4.5-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                </span>
+                                <span class="utility-action-label">أسعار الكروت</span>
+                            </button>
+                        </div>
+                        <p class="contact-text">يمكنكم التواصل معنا عبر الرقم التالي</p>
+                        <a class="contact support-contact" href="https://wa.me/967772823973" target="_blank" rel="noopener noreferrer" data-service-number>
+                            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20.5 11.6a8.6 8.6 0 0 1-12.7 7.6L3 20.5l1.3-4.6a8.6 8.6 0 1 1 16.2-4.3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8.2 8.1c.3-.6.6-.6.9-.6h.5c.2 0 .4.1.5.4l.8 1.9c.1.3.1.5-.1.7l-.7.8c.7 1.4 1.7 2.4 3.1 3.1l.8-.7c.2-.2.5-.2.7-.1l1.9.8c.3.1.4.3.4.5v.5c0 .3 0 .6-.6.9-.6.3-1.6.4-2.7-.1-1.2-.5-2.7-1.5-4-2.8-1.3-1.3-2.3-2.8-2.8-4-.5-1.1-.4-2.1-.1-2.7Z" fill="currentColor"/></svg>
+                            <span>انضم لمجتمع سنا نت على الواتساب · {{service-number}}</span>
+                        </a>
+                    </div>
+                    <label class="google-updates-option" for="google-updates">
+                        <span class="google-updates-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.7"/><path d="M3.8 12h16.4M12 3.5a13 13 0 0 1 0 17M12 3.5a13 13 0 0 0 0 17" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                        </span>
+                        <span class="google-updates-copy">
+                            <span class="google-updates-title">إيقاف تحديثات قوقل</span>
+                            <span class="google-updates-description">منع التحديثات التلقائية</span>
+                        </span>
+                        <span class="google-updates-toggle">
+                            <input class="google-updates-checkbox" id="google-updates" type="checkbox" role="switch" value="choose-auto-update-off" aria-label="إيقاف تحديثات قوقل">
+                            <span class="google-updates-state" aria-hidden="true">
+                                <span class="google-updates-state-on">فتح</span>
+                                <span class="google-updates-state-off">قفل</span>
+                                <span>الحالة</span>
+                            </span>
+                        </span>
+                    </label>
+                    </main>
+                    
+                </div>
+            <div class="app" id="price">
+                <div class="price-div">
+                    <div class="wrapper">
+                        <p class="title">الاسعار</p>
+                        <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th scope="col">الفئة</th>
+                                    <th scope="col">الرصيد</th>
+                                    <th scope="col">الصلاحية</th>
+                                </tr>
+                            </thead>
+                            <tbody id="profiles"></tbody>
+                        </table>
+                    </div>
+                    </div>
+                </div>
+
+                <div class="social-login">
+                    <button class="app-logout button app-submit back">تسجيل الدخول</button>
+                    <p class="contact-text">يمكنكم التواصل معنا عبر الرقم التالي</p>
+                        <p class="contact" data-service-number>{{service-number}}</p>
+                </div>
+            </div>
+
+            <div class="app" id="sell-point">
+                <div class="price-div">
+                    <div class="wrapper">
+                        <p class="title">نقاط البيع</p>
+                        <div class="table-container">   
+                        <table>
+                                <tbody class="sell-point" id="sell-points"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="social-login">
+                    <button class="app-logout button app-submit back">تسجيل الدخول</button>
+                    <p class="contact-text">يمكنكم التواصل معنا عبر الرقم التالي</p>
+                        <p class="contact" data-service-number>{{service-number}}</p>
+                </div>
+            </div>
+
+                <div class="app" id="status">
+                    <header class="network-hero">
+                        <div class="hero-mark" role="img" aria-label="شعار شبكة سنا نت">
+                            <img class="hero-logo" src="img/sana-logo-transparent.png" alt="">
+                        </div>
+                        <div class="hero-brand">
+                            <span class="hero-network-name">SANA NET</span>
+                            <span class="hero-network-slogan">شبكة سنا الفضائية — لسنا الوحيدون ولكننا قوة القوة</span>
+                            <span class="hero-greeting">طاب يومك بكل خير <span aria-hidden="true">•</span> والله أكبر</span>
+                        </div>
+                    </header>
+                    <div class="status-div">
+                        <div class="wrapper">
+                            <div class="status-heading">
+                                <span class="status-heading-icon" aria-hidden="true">✓</span>
+                                <div>
+                                    <p class="title" id="status-title">أنت متصل بالإنترنت</p>
+                                    <p class="status-subtitle">بيانات استهلاك الكرت الحالية</p>
+                                </div>
+                            </div>
+                            <div class="status-overview">
+                                <div class="status-card-art" role="img" aria-label="رصيدك متاح مع شبكة سنا">
+                                    <svg class="status-watermark" viewBox="0 0 220 180" role="img" aria-label="حرف S زجاجي بداخله ماء">
+                                        <defs>
+                                            <linearGradient id="status-glass" x1="0" y1="0" x2="1" y2="1">
+                                                <stop offset="0" stop-color="#f0fcff"/>
+                                                <stop offset=".18" stop-color="#7098b7"/>
+                                                <stop offset=".3" stop-color="#e1f8ff"/>
+                                                <stop offset=".48" stop-color="#426d91"/>
+                                                <stop offset=".64" stop-color="#e7fbff"/>
+                                                <stop offset=".82" stop-color="#477797"/>
+                                                <stop offset="1" stop-color="#c5e8f5"/>
+                                            </linearGradient>
+                                            <linearGradient id="status-glass-edge" x1="0" y1="0" x2="0" y2="1">
+                                                <stop offset="0" stop-color="#f4ffff"/>
+                                                <stop offset=".5" stop-color="#75cfff"/>
+                                                <stop offset="1" stop-color="#e3fcff"/>
+                                            </linearGradient>
+                                            <linearGradient id="status-water" x1="0" y1="0" x2=".2" y2="1">
+                                                <stop offset="0" stop-color="#d0ffff"/>
+                                                <stop offset=".12" stop-color="#21d8ff"/>
+                                                <stop offset=".52" stop-color="#04aef8"/>
+                                                <stop offset=".82" stop-color="#0875df"/>
+                                                <stop offset="1" stop-color="#0755bd"/>
+                                            </linearGradient>
+                                            <linearGradient id="status-water-glint" x1="0" y1="0" x2="0" y2="1">
+                                                <stop offset="0" stop-color="#fff" stop-opacity=".85"/>
+                                                <stop offset=".18" stop-color="#9af7ff" stop-opacity=".48"/>
+                                                <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+                                            </linearGradient>
+                                            <radialGradient id="status-water-bubble">
+                                                <stop offset="0" stop-color="#efffff" stop-opacity=".95"/>
+                                                <stop offset=".55" stop-color="#66eaff" stop-opacity=".6"/>
+                                                <stop offset="1" stop-color="#31bfff" stop-opacity=".12"/>
+                                            </radialGradient>
+                                            <path id="status-s-shape" fill-rule="evenodd" d="M162 24C147 10 126 5 103 8 68 11 43 29 39 49c-5 23 14 33 49 40 36 7 68 10 70 25 2 14-16 23-39 24-27 1-48-8-64-25l-19 18c18 23 47 36 82 35 39-1 67-19 72-44 5-27-15-41-51-49-33-7-63-10-65-22-1-9 12-15 29-16 19-1 34 6 46 17z M79 48c2-8 13-12 26-12 15 0 27 5 35 13 5 5 7 11 4 16-11-4-25-7-40-10-17-3-25-4-25-7z"/>
+                                            <clipPath id="status-s-clip">
+                                                <path clip-rule="evenodd" d="M162 24C147 10 126 5 103 8 68 11 43 29 39 49c-5 23 14 33 49 40 36 7 68 10 70 25 2 14-16 23-39 24-27 1-48-8-64-25l-19 18c18 23 47 36 82 35 39-1 67-19 72-44 5-27-15-41-51-49-33-7-63-10-65-22-1-9 12-15 29-16 19-1 34 6 46 17z M79 48c2-8 13-12 26-12 15 0 27 5 35 13 5 5 7 11 4 16-11-4-25-7-40-10-17-3-25-4-25-7z"/>
+                                            </clipPath>
+                                            <filter id="status-glass-glow" x="-30%" y="-30%" width="160%" height="160%">
+                                                <feGaussianBlur stdDeviation="3" result="blur"/>
+                                                <feComposite in="SourceGraphic" in2="blur" operator="over"/>
+                                            </filter>
+                                        </defs>
+                                        <use href="#status-s-shape" fill="url(#status-glass)" stroke="url(#status-glass-edge)" stroke-width="4" stroke-linejoin="round" filter="url(#status-glass-glow)"/>
+                                        <path class="status-water-fill" clip-path="url(#status-s-clip)" fill="url(#status-water)" d="M-440 203H660V230H-440Z"/>
+                                        <path class="status-water-wave" clip-path="url(#status-s-clip)" fill="none" stroke="url(#status-water-glint)" stroke-width="5" d="M-440 203H660"/>
+                                        <g class="status-water-bubbles" clip-path="url(#status-s-clip)" fill="url(#status-water-bubble)">
+                                            <circle class="bubble-one" cx="73" cy="82" r="4"/>
+                                            <circle class="bubble-two" cx="131" cy="112" r="3"/>
+                                            <circle class="bubble-three" cx="90" cy="139" r="5"/>
+                                            <circle class="bubble-four" cx="154" cy="71" r="3"/>
+                                        </g>
+                                        <path d="M4 91c18-2 24-13 37-13 12 0 18 12 30 12 13 0 20-10 33-10 13 0 20 9 34 9 12 0 18-8 31-8 17 0 25 11 47 10" fill="none" stroke="#77edff" stroke-width="5" stroke-linecap="round" opacity=".92"/>
+                                        <path d="M8 96c14 0 24-7 34-7 13 0 18 8 30 8m-27 43c11 15 32 26 56 27m23-1c21-3 40-12 52-27" fill="none" stroke="#a9f6ff" stroke-width="2.5" stroke-linecap="round" opacity=".85"/>
+                                        <g fill="url(#status-water-bubble)">
+                                            <circle cx="23" cy="61" r="4"/>
+                                            <circle cx="29" cy="47" r="2.5"/>
+                                            <circle cx="190" cy="65" r="3"/>
+                                            <circle cx="199" cy="78" r="2"/>
+                                            <circle cx="177" cy="145" r="5"/>
+                                            <circle cx="47" cy="124" r="2.5"/>
+                                        </g>
+                                    </svg>
+                                    <span class="status-balance-badge" id="status-balance-badge">💙 الرصيد المتبقي: <b id="status-balance-percent">--%</b></span>
+                                </div>
+                                <div class="table-container">
+                                    <table aria-label="تفاصيل الاتصال">
+                                        <tbody>
+                                            <tr class="status-speed-row">
+                                                <td>السرعة</td>
+                                                <td id="speedStatus"></td>
+                                            </tr>
+                                            <tr>
+                                                <td>اسم المستخدم</td>
+                                                <td id="username"></td>
+                                            </tr>
+                                            <tr>
+                                                <td>عنوان الـ IP</td>
+                                                <td id="ip"></td>
+                                            </tr>
+                                            <tr>
+                                                <td>عنوان الـ MAC</td>
+                                                <td id="mac"></td>
+                                            </tr>
+                                            <tr>
+                                                <td>التنزيل</td>
+                                                <td id="bytes_in"></td>
+                                            </tr>
+                                            <tr>
+                                                <td>الرفع</td>
+                                                <td id="bytes_out"></td>
+                                            </tr>
+                                            <tr remain_bytes_total>
+                                                <td>التحميل المتبقي</td>
+                                                <td id="remain_bytes_total"></td>
+                                            </tr>
+                                            <tr>
+                                                <td>الوقت المستهلك</td>
+                                                <td id="uptime"></td>
+                                            </tr>
+                                            <tr session_time_left>
+                                                <td>الوقت المتبقي</td>
+                                                <td id="session_time_left"></td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <div class="status-actions">
+                        <button type="button" class="button app-submit extra-submit" data-esterahah>الاستراحة</button>
+                        <button type="button" class="button app-submit extra-submit" data-mobasher>البث المباشر</button>
+                    </div>
+
+                    <form class="next-card-queue" id="next-card-queue">
+                        <label class="next-card-heading" for="next-card-number">
+                            <span>تجهيز كرت الاحتياط (Queue Next Card)</span>
+                            <span class="next-card-refresh" aria-hidden="true">⟳</span>
+                        </label>
+                        <div class="next-card-controls">
+                            <input id="next-card-number" class="login-input" type="text" inputmode="numeric" autocomplete="off" placeholder="أدخل رقم الكرت الاحتياطي هنا..." required>
+                            <button type="submit" class="next-card-save">حفظ الكرت</button>
+                        </div>
+                        <p class="next-card-status" id="next-card-status" role="status" aria-live="polite"></p>
+                    </form>
+
+                    <div class="social-login">
+                        <button class="app-logout button app-submit back status-logout" erase-cookie clear-hot-cookie>تسجيل الخروج</button>
+                        <a class="contact support-contact" href="https://wa.me/967772823973" target="_blank" rel="noopener noreferrer" data-service-number>
+                            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20.5 11.6a8.6 8.6 0 0 1-12.7 7.6L3 20.5l1.3-4.6a8.6 8.6 0 1 1 16.2-4.3Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8.2 8.1c.3-.6.6-.6.9-.6h.5c.2 0 .4.1.5.4l.8 1.9c.1.3.1.5-.1.7l-.7.8c.7 1.4 1.7 2.4 3.1 3.1l.8-.7c.2-.2.5-.2.7-.1l1.9.8c.3.1.4.3.4.5v.5c0 .3 0 .6-.6.9-.6.3-1.6.4-2.7-.1-1.2-.5-2.7-1.5-4-2.8-1.3-1.3-2.3-2.8-2.8-4-.5-1.1-.4-2.1-.1-2.7Z" fill="currentColor"/></svg>
+                            <span>انضم لمجتمع سنا نت على الواتساب · {{service-number}}</span>
+                        </a>
+                    </div>
+                    <p class="page-footer-url">جميع الحقوق محفوظة © شبكة سنا نت · خدمة ذاتية مؤتمتة</p>
+                </div>
+
+                <div class="app" id="block">
+                    <div class="status-div">
+                        <div class="wrapper">
+                            <p class="title">انت محظور</p>
+                            <div style="padding: 25px">
+                                <p class="contact-text">لقد تم حظرك بسبب محاولات تسجيل الدخول الكثيرة الخاطئة</p>
+                                <div class="app-user"><span>بقي على فك الحظر: </span><span count-down-span></span></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="social-login">
+                        <a class="contact" data-service-number>هاتف: {{service-number}}</a>
+                    </div>
+                </div>
+
+                <div class="app" id="app-store">
+                    <div class="sell-point-div">
+                        <div class="wrapper" id="grid"></div>
+                    </div>
+                    <div class="social-login">
+                        <button class="app-logout button app-submit back">الصفحة السابقة</button>
+                        <p class="contact-text">خدمة العملاء</p>
+                        <p class="contact" data-service-number>{{service-number}}</p>
+                    </div>
+                </div>
+
+                <div class="app" id="loan">
+                    <div class="sell-point-div">
+                        <div class="wrapper">
+                            <p class="title">شرح خدمة طوارئ سناء</p>
+                            <div id="loan-explain">
+                                <p class="contact-text"> طوارئ سناء هي خدمة تعطيك 2 دقائق انترنت مجاني عند نفاذالرصيد لتسطتيع الاستفادة منهاللتواصل مع احد نقاط البيع لشراء كرت اخر</p>
+                               
+                            </div>
+                            <button type="button" class="button app-submit extra-submit" id="loan-button">
+                                <span class="button-text">اضغط للحصول على طوارئ سناء   </span>
+                                <i class="button-icon fas icon-left-open"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="social-login">
+                        <button class="app-logout button app-submit back">تسجيل الدخول</button>
+                        <p class="contact-text">يمكنكم التواصل معنا عبر الرقم التالي</p>
+                        <p class="contact" data-service-number>{{service-number}}</p>
+                    </div>
+                </div>
+                <aside class="advertisement-card" aria-label="إعلان">
+                    <img src="img/5-themed-transparent.png" alt="إعلان بسعد كونكت لخدمات الشبكات والبرمجة">
+                </aside>
+            </div>
+            <div class="screen-background">
+             
+            </div>
+        </div>
+    </div>
+
+    <dialog class="card-preview-dialog" id="card-preview-dialog" aria-labelledby="card-preview-title">
+        <div class="card-preview-content">
+            <button type="button" class="card-preview-close" aria-label="إغلاق">×</button>
+            <h2 id="card-preview-title"></h2>
+            <img class="card-preview-image" alt="">
+            <div class="card-preview-details" dir="ltr">
+                <p dir="rtl"><span>الصلاحية:</span> <strong data-card-validity></strong></p>
+                <p dir="rtl"><span>الحجم:</span> <strong data-card-volume></strong></p>
+            </div>
+        </div>
+    </dialog>
+
+    <dialog class="card-scanner-dialog" id="card-scanner-dialog" aria-labelledby="card-scanner-title">
+        <div class="card-scanner-content">
+            <button type="button" class="card-preview-close card-scanner-close" aria-label="إغلاق">×</button>
+            <h2 id="card-scanner-title">التقط صورة واضحة لرقم البطاقة</h2>
+            <div class="scanner-viewfinder">
+                <div class="scanner-placeholder">
+                    <span>وجّه كاميرا الجهاز نحو رقم البطاقة والتقط صورة واضحة</span>
+                </div>
+            </div>
+            <p class="scanner-status" id="scanner-status" role="status" aria-live="polite">ستفتح كاميرا الجهاز لالتقاط صورة؛ لا يحتاج التقاط الصورة إلى HTTPS.</p>
+            <button class="scanner-capture-button" type="button">
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.2-1.6h5.6L15.5 7h3A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5v-9Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.2" stroke="currentColor" stroke-width="1.8"/></svg>
+                <span>التقاط صورة للبطاقة</span>
+            </button>
+            <button class="scanner-image-button" type="button">اختيار صورة من الجهاز</button>
+            <input class="scanner-capture-input" type="file" accept="image/*" capture="environment" aria-label="التقاط صورة للبطاقة" hidden>
+            <input class="scanner-image-input" type="file" accept="image/*" aria-label="اختيار صورة للبطاقة من الجهاز" hidden>
+            <form class="scanner-manual-entry" hidden>
+                <label for="scanner-card-number">أدخل رقم البطاقة يدوياً</label>
+                <input id="scanner-card-number" class="login-input" type="text" autocomplete="off" required>
+                <button class="scanner-use-number" type="submit">استخدام الرقم</button>
+            </form>
+        </div>
+    </dialog>
+
+    <dialog class="sell-point-dialog" id="sell-point-dialog" aria-labelledby="sell-point-dialog-title">
+        <div class="sell-point-dialog-content">
+            <button type="button" class="card-preview-close sell-point-dialog-close" aria-label="إغلاق">×</button>
+            <span class="sell-point-dialog-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="10" r="2.5" stroke="currentColor" stroke-width="1.8"/></svg>
+            </span>
+            <h2 id="sell-point-dialog-title">نقاط بيع الكروت</h2>
+            <p class="sell-point-dialog-status" id="sell-point-dialog-status" role="status" aria-live="polite"></p>
+            <ul class="sell-point-dialog-list" id="sell-point-dialog-list"></ul>
+        </div>
+    </dialog>
+
+    <script src="js/ocr/tesseract.min.js"></script>
+    <script>
+        var themeToggle = document.querySelector('.theme-toggle');
+        var darkModeStorageKey = 'networkDarkModeV2';
+
+        function updateDarkMode(enabled, savePreference) {
+            document.body.classList.toggle('dark-mode', enabled);
+            themeToggle.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+            themeToggle.setAttribute('aria-label', enabled ? 'تفعيل الوضع النهاري' : 'تفعيل الوضع الليلي');
+            themeToggle.title = enabled ? 'تفعيل الوضع النهاري' : 'تفعيل الوضع الليلي';
+            document.querySelector('meta[name="theme-color"]').content = enabled ? '#080d13' : '#c8b99f';
+
+            if (savePreference) {
+                try {
+                    localStorage.setItem(darkModeStorageKey, enabled ? 'enabled' : 'disabled');
+                } catch (error) {
+                    console.error('تعذر حفظ إعداد الوضع الليلي.', error);
+                }
+            }
+        }
+
+        try {
+            updateDarkMode(localStorage.getItem(darkModeStorageKey) !== 'disabled', false);
+        } catch (error) {
+            console.error('تعذر قراءة إعداد الوضع الليلي.', error);
+            updateDarkMode(true, false);
+        }
+
+        themeToggle.addEventListener('click', function() {
+            updateDarkMode(!document.body.classList.contains('dark-mode'), true);
+        });
+
+        var sellPointButton = document.querySelector('[data-sell-point-button]');
+        var sellPointDialog = document.getElementById('sell-point-dialog');
+        var sellPointDialogClose = document.querySelector('.sell-point-dialog-close');
+        var sellPointDialogStatus = document.getElementById('sell-point-dialog-status');
+        var sellPointDialogList = document.getElementById('sell-point-dialog-list');
+        var sellPointRows = document.getElementById('sell-points');
+
+        function updateSellPointDialog() {
+            sellPointDialogList.replaceChildren();
+            var sellPointNames = Array.from(sellPointRows.querySelectorAll('tr td'))
+                .map(function(cell) {
+                    return cell.textContent.trim();
+                })
+                .filter(Boolean);
+
+            if (!sellPointNames.length) {
+                sellPointDialogStatus.textContent = 'لا توجد نقاط بيع متاحة حالياً.';
+                return;
+            }
+
+            sellPointDialogStatus.textContent = 'يمكنك زيارة أقرب نقطة بيع من القائمة:';
+            sellPointNames.forEach(function(name) {
+                var item = document.createElement('li');
+                item.textContent = name;
+                sellPointDialogList.appendChild(item);
+            });
+        }
+
+        sellPointButton.addEventListener('click', function() {
+            updateSellPointDialog();
+            sellPointDialog.showModal();
+        });
+
+        sellPointDialogClose.addEventListener('click', function() {
+            sellPointDialog.close();
+        });
+
+        sellPointDialog.addEventListener('click', function(event) {
+            if (event.target === sellPointDialog) {
+                sellPointDialog.close();
+            }
+        });
+
+        new MutationObserver(function() {
+            if (sellPointDialog.open) {
+                updateSellPointDialog();
+            }
+        }).observe(sellPointRows, { childList: true, subtree: true, characterData: true });
+
+        var cardScannerDialog = document.getElementById('card-scanner-dialog');
+        var cardScannerToggle = document.querySelector('.card-scan-toggle');
+        var cardScannerClose = document.querySelector('.card-scanner-close');
+        var scannerStatus = document.getElementById('scanner-status');
+        var scannerCaptureButton = document.querySelector('.scanner-capture-button');
+        var scannerImageButton = document.querySelector('.scanner-image-button');
+        var scannerCaptureInput = document.querySelector('.scanner-capture-input');
+        var scannerImageInput = document.querySelector('.scanner-image-input');
+        var scannerManualEntry = document.querySelector('.scanner-manual-entry');
+        var scannerCardNumber = document.getElementById('scanner-card-number');
+        var scannerOcrWorkerPromise;
+
+        function normalizeCardDigits(value) {
+            return value
+                .replace(/[٠-٩]/g, function(digit) {
+                    return String(digit.charCodeAt(0) - 0x660);
+                })
+                .replace(/[۰-۹]/g, function(digit) {
+                    return String(digit.charCodeAt(0) - 0x6f0);
+                });
+        }
+
+        function getCardOcrWorker() {
+            if (!scannerOcrWorkerPromise) {
+                scannerOcrWorkerPromise = window.Tesseract.createWorker('eng', 1, {
+                    workerPath: new URL('js/ocr/worker.min.js', document.baseURI).href,
+                    corePath: new URL('js/ocr/tesseract-core-lstm.wasm.js', document.baseURI).href,
+                    langPath: new URL('js/ocr/lang', document.baseURI).href,
+                    gzip: true,
+                    legacyCore: false,
+                    workerBlobURL: false,
+                    logger: function(message) {
+                        if (message.progress !== undefined && message.status) {
+                            scannerStatus.textContent = 'جارٍ تجهيز قارئ الأرقام: ' +
+                                Math.round(message.progress * 100) + '%';
+                        }
+                    }
+                }).catch(function(error) {
+                    scannerOcrWorkerPromise = null;
+                    throw error;
+                });
+            }
+
+            return scannerOcrWorkerPromise;
+        }
+
+        function createCardScanCanvas(source, sourceWidth, sourceHeight, preprocessing) {
+            var outputScale = Math.min(4, 2400 / Math.max(sourceWidth, sourceHeight));
+            var canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(sourceWidth * outputScale));
+            canvas.height = Math.max(1, Math.round(sourceHeight * outputScale));
+
+            var context = canvas.getContext('2d');
+            if (!context) {
+                throw new Error('تعذر تجهيز صورة البطاقة للقراءة.');
+            }
+
+            context.filter = preprocessing === 'gray' ? 'grayscale(1) contrast(1.7) brightness(1.08)' :
+                'grayscale(1) contrast(1.35) brightness(1.08)';
+            context.drawImage(source, 0, 0, canvas.width, canvas.height);
+            context.filter = 'none';
+
+            if (preprocessing === 'threshold' || preprocessing === 'inverted') {
+                var imageData = context.getImageData(0, 0, canvas.width, canvas.height);
+                var pixels = imageData.data;
+                var histogram = new Array(256).fill(0);
+                var pixelCount = pixels.length / 4;
+                var weightedSum = 0;
+
+                for (var pixelIndex = 0; pixelIndex < pixels.length; pixelIndex += 4) {
+                    var brightness = pixels[pixelIndex];
+                    histogram[brightness]++;
+                    weightedSum += brightness;
+                }
+
+                var backgroundWeight = 0;
+                var backgroundSum = 0;
+                var largestVariance = 0;
+                var threshold = 127;
+
+                for (var level = 0; level < histogram.length; level++) {
+                    backgroundWeight += histogram[level];
+                    if (!backgroundWeight) {
+                        continue;
+                    }
+
+                    var foregroundWeight = pixelCount - backgroundWeight;
+                    if (!foregroundWeight) {
+                        break;
+                    }
+
+                    backgroundSum += level * histogram[level];
+                    var backgroundMean = backgroundSum / backgroundWeight;
+                    var foregroundMean = (weightedSum - backgroundSum) / foregroundWeight;
+                    var variance = backgroundWeight * foregroundWeight *
+                        Math.pow(backgroundMean - foregroundMean, 2);
+
+                    if (variance > largestVariance) {
+                        largestVariance = variance;
+                        threshold = level;
+                    }
+                }
+
+                for (var binaryIndex = 0; binaryIndex < pixels.length; binaryIndex += 4) {
+                    var binaryValue = pixels[binaryIndex] > threshold ? 255 : 0;
+                    if (preprocessing === 'inverted') {
+                        binaryValue = 255 - binaryValue;
+                    }
+                    pixels[binaryIndex] = binaryValue;
+                    pixels[binaryIndex + 1] = binaryValue;
+                    pixels[binaryIndex + 2] = binaryValue;
+                }
+
+                context.putImageData(imageData, 0, 0);
+            }
+
+            return canvas;
+        }
+
+        function getCardNumberCandidate(ocrResult) {
+            var candidates = [];
+            var text = normalizeCardDigits(ocrResult.data.text || '');
+
+            text.split(/\r?\n/).forEach(function(line) {
+                var digits = line.replace(/\D/g, '');
+                if (digits) {
+                    candidates.push({
+                        value: digits,
+                        confidence: Number(ocrResult.data.confidence) || 0
+                    });
+                }
+            });
+
+            if (!candidates.length) {
+                (ocrResult.data.words || []).forEach(function(word) {
+                    var digits = normalizeCardDigits(word.text || '').replace(/\D/g, '');
+                    if (digits) {
+                        candidates.push({
+                            value: digits,
+                            confidence: Number(word.confidence) || 0
+                        });
+                    }
+                });
+            }
+
+            candidates.sort(function(first, second) {
+                return second.confidence - first.confidence ||
+                    second.value.length - first.value.length;
+            });
+
+            return candidates[0] || null;
+        }
+
+        async function readCardNumber(source, sourceWidth, sourceHeight) {
+            scannerCaptureButton.disabled = true;
+            scannerImageButton.disabled = true;
+            scannerManualEntry.hidden = true;
+            scannerStatus.textContent = 'جارٍ تجهيز الصورة لقراءة الأرقام...';
+
+            try {
+                var worker = await getCardOcrWorker();
+                var segmentationModes = [
+                    window.Tesseract.PSM.SINGLE_LINE,
+                    window.Tesseract.PSM.SPARSE_TEXT
+                ];
+                var preprocessingModes = ['gray', 'threshold', 'inverted'];
+                var bestCandidate = null;
+                var reliableCandidateFound = false;
+                var attempt = 0;
+                var totalAttempts = segmentationModes.length * preprocessingModes.length;
+
+                for (var modeIndex = 0; modeIndex < segmentationModes.length && !reliableCandidateFound; modeIndex++) {
+                    await worker.setParameters({
+                        tessedit_char_whitelist: '0123456789',
+                        tessedit_pageseg_mode: segmentationModes[modeIndex]
+                    });
+
+                    for (var preprocessingIndex = 0; preprocessingIndex < preprocessingModes.length; preprocessingIndex++) {
+                        attempt++;
+                        scannerStatus.textContent = 'جارٍ تحسين قراءة الصورة... ' + attempt + '/' + totalAttempts;
+                        var scanCanvas = createCardScanCanvas(
+                            source,
+                            sourceWidth,
+                            sourceHeight,
+                            preprocessingModes[preprocessingIndex]
+                        );
+                        var ocrResult = await worker.recognize(scanCanvas);
+                        var candidate = getCardNumberCandidate(ocrResult);
+                        if (candidate && (!bestCandidate ||
+                            candidate.confidence > bestCandidate.confidence ||
+                            candidate.confidence === bestCandidate.confidence &&
+                            candidate.value.length > bestCandidate.value.length)) {
+                            bestCandidate = candidate;
+                        }
+                        if (candidate && candidate.confidence >= 85 && candidate.value.length >= 6) {
+                            reliableCandidateFound = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (!bestCandidate) {
+                    scannerStatus.textContent = 'لم يتم العثور على أرقام واضحة؛ أدخل رقم البطاقة يدوياً.';
+                    scannerManualEntry.hidden = false;
+                    scannerCardNumber.focus();
+                    return;
+                }
+
+                scannerCardNumber.value = bestCandidate.value;
+                scannerStatus.textContent = bestCandidate.confidence < 45 ?
+                    'القراءة غير مؤكدة؛ راجع الرقم وعدّله قبل استخدامه.' :
+                    'تمت القراءة؛ راجع الرقم للتأكد ثم اضغط استخدام الرقم.';
+                scannerManualEntry.hidden = false;
+                scannerCardNumber.focus();
+            } catch (error) {
+                console.error('تعذرت قراءة رقم البطاقة من الصورة.', error);
+                scannerStatus.textContent = 'تعذرت قراءة الصورة؛ تحقق من ملفات القارئ أو أدخل الرقم يدوياً.';
+                scannerManualEntry.hidden = false;
+                scannerCardNumber.focus();
+            } finally {
+                scannerCaptureButton.disabled = false;
+                scannerImageButton.disabled = false;
+            }
+        }
+
+        cardScannerToggle.addEventListener('click', function() {
+            scannerStatus.textContent = 'جارٍ فتح كاميرا الجهاز لالتقاط صورة...';
+            scannerManualEntry.hidden = true;
+            cardScannerDialog.showModal();
+            scannerCaptureInput.click();
+        });
+
+        cardScannerClose.addEventListener('click', function() {
+            cardScannerDialog.close();
+        });
+
+        cardScannerDialog.addEventListener('click', function(event) {
+            if (event.target === cardScannerDialog) {
+                cardScannerDialog.close();
+            }
+        });
+
+        scannerCaptureButton.addEventListener('click', function() {
+            if (!scannerCaptureButton.disabled) {
+                scannerCaptureInput.click();
+            }
+        });
+
+        scannerImageButton.addEventListener('click', function() {
+            scannerImageInput.click();
+        });
+
+        async function handleScannerImageChange(event) {
+            var imageInput = event.currentTarget;
+            var imageFile = imageInput.files[0];
+            imageInput.value = '';
+            if (!imageFile) {
+                return;
+            }
+
+            var imageUrl = URL.createObjectURL(imageFile);
+            var image = new Image();
+
+            try {
+                await new Promise(function(resolve, reject) {
+                    image.onload = resolve;
+                    image.onerror = reject;
+                    image.src = imageUrl;
+                });
+                await readCardNumber(image, image.naturalWidth, image.naturalHeight);
+            } catch (error) {
+                console.error('تعذر فتح صورة البطاقة.', error);
+                scannerStatus.textContent = 'تعذر فتح الصورة؛ اختر صورة أخرى أو أدخل الرقم يدوياً.';
+                scannerManualEntry.hidden = false;
+                scannerCardNumber.focus();
+            } finally {
+                URL.revokeObjectURL(imageUrl);
+            }
+        }
+
+        scannerCaptureInput.addEventListener('change', handleScannerImageChange);
+        scannerImageInput.addEventListener('change', handleScannerImageChange);
+
+        scannerManualEntry.addEventListener('submit', function(event) {
+            event.preventDefault();
+            var scannedNumber = normalizeCardDigits(scannerCardNumber.value).trim();
+
+            if (!scannedNumber) {
+                scannerCardNumber.focus();
+                return;
+            }
+
+            cardInput.value = scannedNumber;
+            cardScannerDialog.close();
+            cardInput.focus();
+        });
+
+        var remembrance = document.querySelector('[data-rotating-remembrance]');
+        var remembranceMessages = [
+            'استغفر الله العظيم وأتوب إليه',
+            'لا إله إلا أنت سبحانك إني كنت من الظالمين',
+            'حسبي الله ونعم الوكيل',
+            'لا حول ولا قوة إلا بالله العلي العظيم'
+        ];
+        var remembranceIndex = 0;
+
+        window.setInterval(function() {
+            remembranceIndex = (remembranceIndex + 1) % remembranceMessages.length;
+            remembrance.textContent = remembranceMessages[remembranceIndex];
+        }, 5000);
+
+        var speedSelect = document.getElementById('speed');
+        var speedStatus = document.getElementById('speedStatus');
+        var speedChoiceStatus = document.getElementById('speed-choice-status');
+        var speedChoices = Array.from(document.querySelectorAll('[data-speed-choice]'));
+
+        function selectSpeedChoice(choice, saveChoice) {
+            if (!choice) {
+                return;
+            }
+
+            speedSelect.value = choice.dataset.speedValue;
+            speedChoices.forEach(function(speedChoice) {
+                var isSelected = speedChoice === choice;
+                speedChoice.classList.toggle('is-selected', isSelected);
+                speedChoice.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+            });
+            speedStatus.innerText = speedSelect.options[speedSelect.selectedIndex].text;
+            speedChoiceStatus.innerText = 'تم اختيار ' + choice.dataset.speedLabel;
+
+            if (saveChoice) {
+                localStorage.setItem('selectedSpeed', speedSelect.value);
+                localStorage.setItem('selectedSpeedLabel', choice.dataset.speedLabel);
+            }
+        }
+
+        speedChoices.forEach(function(choice) {
+            choice.addEventListener('click', function() {
+                selectSpeedChoice(choice, true);
+            });
+        });
+
+        speedSelect.addEventListener('change', function() {
+            var matchingChoice = speedChoices.find(function(choice) {
+                return choice.dataset.speedValue === speedSelect.value;
+            });
+            selectSpeedChoice(matchingChoice, true);
+        });
+
+        window.addEventListener('load', function() {
+            var savedSpeed = localStorage.getItem('selectedSpeed');
+            var savedChoice = speedChoices.find(function(choice) {
+                return choice.dataset.speedValue === savedSpeed;
+            }) || speedChoices.find(function(choice) {
+                return choice.classList.contains('speed-highest');
+            });
+
+            selectSpeedChoice(savedChoice, false);
+        });
+
+        var cardHistoryKey = 'recentHotspotCards';
+        var cardInput = document.querySelector('input[name="username"]');
+        var cardHistoryToggle = document.querySelector('.card-history-toggle');
+        var cardHistoryList = document.getElementById('card-history-list');
+
+        function getRecentCards() {
+            try {
+                var savedCards = JSON.parse(localStorage.getItem(cardHistoryKey) || '[]');
+                return Array.isArray(savedCards) ? savedCards.filter(function(card) {
+                    return typeof card === 'string' && card.trim() !== '';
+                }).slice(0, 2) : [];
+            } catch (error) {
+                console.error('تعذر قراءة سجل الكروت المحفوظ محلياً.', error);
+                return [];
+            }
+        }
+
+        function closeCardHistory() {
+            cardHistoryList.hidden = true;
+            cardHistoryToggle.setAttribute('aria-expanded', 'false');
+        }
+
+        function renderCardHistory() {
+            var cards = getRecentCards();
+            cardHistoryList.replaceChildren();
+
+            if (cards.length === 0) {
+                var emptyMessage = document.createElement('span');
+                emptyMessage.className = 'card-history-empty';
+                emptyMessage.textContent = 'لا توجد كروت محفوظة بعد، ستظهر هنا بعد أول محاولة دخول';
+                cardHistoryList.appendChild(emptyMessage);
+                return;
+            }
+
+            cards.forEach(function(card) {
+                var item = document.createElement('button');
+                item.type = 'button';
+                item.className = 'card-history-item';
+                item.textContent = card;
+                item.addEventListener('click', function() {
+                    cardInput.value = card;
+                    closeCardHistory();
+                    cardInput.focus();
+                });
+                cardHistoryList.appendChild(item);
+            });
+        }
+
+        cardHistoryToggle.addEventListener('click', function() {
+            if (cardHistoryList.hidden) {
+                renderCardHistory();
+                cardHistoryList.hidden = false;
+                cardHistoryToggle.setAttribute('aria-expanded', 'true');
+            } else {
+                closeCardHistory();
+            }
+        });
+
+        document.addEventListener('click', function(event) {
+            if (!event.target.closest('.card-field')) {
+                closeCardHistory();
+            }
+        });
+
+        document.addEventListener('keydown', function(event) {
+            if (event.key === 'Escape' && !cardHistoryList.hidden) {
+                closeCardHistory();
+                cardHistoryToggle.focus();
+            }
+        });
+
+        var passwordToggle = document.querySelector('[data-password-toggle]');
+
+        window.addEventListener('load', function() {
+            cardInput.type = 'password';
+        }, { once: true });
+
+        passwordToggle.addEventListener('click', function() {
+            var isVisible = cardInput.type === 'text';
+            cardInput.type = isVisible ? 'password' : 'text';
+            passwordToggle.setAttribute('aria-pressed', isVisible ? 'false' : 'true');
+            passwordToggle.setAttribute('aria-label', isVisible ? 'إظهار رمز الكرت' : 'إخفاء رمز الكرت');
+            cardInput.focus();
+        });
+
+        document.login.addEventListener('submit', function() {
+            var card = cardInput.value.trim();
+            if (!card) {
+                return;
+            }
+
+            var recentCards = getRecentCards().filter(function(savedCard) {
+                return savedCard !== card;
+            });
+            recentCards.unshift(card);
+
+            try {
+                localStorage.setItem(cardHistoryKey, JSON.stringify(recentCards.slice(0, 2)));
+            } catch (error) {
+                console.error('تعذر حفظ سجل الكروت محلياً.', error);
+            }
+        }, true);
+
+        var nextCardQueueKey = 'nextHotspotCard';
+        var nextCardPrimaryActiveKey = 'nextHotspotPrimaryActive';
+        var nextCardAttemptedKey = 'nextHotspotCardAttempted';
+        var nextCardQueueForm = document.getElementById('next-card-queue');
+        var nextCardQueueInput = document.getElementById('next-card-number');
+        var nextCardQueueStatus = document.getElementById('next-card-status');
+
+        function readQueuedCard() {
+            try {
+                return localStorage.getItem(nextCardQueueKey) || '';
+            } catch (error) {
+                console.error('تعذر قراءة كرت الاحتياط المحفوظ.', error);
+                return '';
+            }
+        }
+
+        window.consumeQueuedHotspotCard = function() {
+            var queuedCard = readQueuedCard();
+            if (!queuedCard || !window.$loginData || window.$loginData.logged_in === 'yes') {
+                return false;
+            }
+
+            try {
+                if (localStorage.getItem(nextCardPrimaryActiveKey) !== 'yes' ||
+                    localStorage.getItem(nextCardAttemptedKey) === queuedCard) {
+                    return false;
+                }
+
+                localStorage.setItem(nextCardAttemptedKey, queuedCard);
+                localStorage.removeItem(nextCardPrimaryActiveKey);
+            } catch (error) {
+                console.error('تعذر تجهيز كرت الاحتياط بعد انتهاء الجلسة.', error);
+                return false;
+            }
+
+            cardInput.value = queuedCard;
+            userLogin();
+            return true;
+        };
+
+        window.onNextCardLoginSuccess = function(username) {
+            try {
+                var queuedCard = readQueuedCard();
+                if (queuedCard && localStorage.getItem(nextCardAttemptedKey) === queuedCard &&
+                    String(username || '').trim() === queuedCard) {
+                    localStorage.removeItem(nextCardQueueKey);
+                    localStorage.removeItem(nextCardAttemptedKey);
+                }
+                localStorage.setItem(nextCardPrimaryActiveKey, 'yes');
+            } catch (error) {
+                console.error('تعذر تحديث حالة كرت الاحتياط بعد تسجيل الدخول.', error);
+            }
+        };
+
+        nextCardQueueForm.addEventListener('submit', function(event) {
+            event.preventDefault();
+            var queuedCard = nextCardQueueInput.value.trim();
+
+            if (!queuedCard) {
+                nextCardQueueStatus.textContent = 'أدخل رقم الكرت الاحتياطي أولاً.';
+                return;
+            }
+
+            try {
+                localStorage.setItem(nextCardQueueKey, queuedCard);
+                localStorage.removeItem(nextCardAttemptedKey);
+                localStorage.setItem(nextCardPrimaryActiveKey, 'yes');
+            } catch (error) {
+                console.error('تعذر حفظ كرت الاحتياط محلياً.', error);
+                nextCardQueueStatus.textContent = 'تعذر حفظ الكرت على هذا الجهاز.';
+                return;
+            }
+
+            nextCardQueueInput.value = '';
+            nextCardQueueStatus.textContent = 'حُفظ محلياً دون التحقق من صلاحيته؛ ستتم محاولة استخدامه بعد انتهاء الكرت الحالي.';
+        });
+
+        var statusLogoutButton = document.querySelector('#status .status-logout');
+        statusLogoutButton.addEventListener('click', function() {
+            try {
+                localStorage.removeItem(nextCardPrimaryActiveKey);
+            } catch (error) {
+                console.error('تعذر تحديث حالة الكرت الاحتياطي عند تسجيل الخروج.', error);
+            }
+        }, true);
+
+        new MutationObserver(function() {
+            if (document.getElementById('status').classList.contains('active')) {
+                try {
+                    localStorage.setItem(nextCardPrimaryActiveKey, 'yes');
+                } catch (error) {
+                    console.error('تعذر تحديث حالة الجلسة الحالية.', error);
+                }
+            }
+        }).observe(document.getElementById('status'), {
+            attributes: true,
+            attributeFilter: ['class']
+        });
+
+        var cardCatalog = document.getElementById('card-catalog-grid');
+        var priceRows = document.getElementById('profiles');
+        var cardPreview = document.getElementById('card-preview-dialog');
+        var cardPreviewTitle = document.getElementById('card-preview-title');
+        var cardPreviewImage = cardPreview.querySelector('.card-preview-image');
+        var cardPreviewValidity = cardPreview.querySelector('[data-card-validity]');
+        var cardPreviewVolume = cardPreview.querySelector('[data-card-volume]');
+        var cardPreviewClose = cardPreview.querySelector('.card-preview-close');
+        var cardPreviewTrigger;
+        var cardImageByPrice = {
+            '200': 'img/rtvc.jpg.jpeg',
+            '300': 'img/omcx.jpg.jpeg',
+            '500': 'img/nmk.jpg.jpeg',
+            '1000': 'img/uxz.jpg.jpeg',
+            '1500': 'img/ewq.jpg.jpeg',
+            '2000': 'img/rty.jpg.jpeg',
+            '4000': 'img/rewq.jpg.jpeg'
+        };
+
+        function renderCardCatalog() {
+            if (!priceRows || !priceRows.rows.length) {
+                return;
+            }
+
+            cardCatalog.replaceChildren();
+            Array.from(priceRows.rows).forEach(function(row) {
+                var cells = row.cells;
+                if (cells.length < 3) {
+                    return;
+                }
+
+                var card = document.createElement('button');
+                card.type = 'button';
+                card.className = 'catalog-card';
+                card.setAttribute('aria-label', 'فئة ' + cells[0].textContent.trim());
+
+                var priceText = cells[0].textContent.trim();
+                var normalizedPrice = priceText.replace(/[٠-٩]/g, function(digit) {
+                    return String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit));
+                }).replace(/\D/g, '');
+                var imageSource = cardImageByPrice[normalizedPrice];
+
+                var price = document.createElement('span');
+                price.className = 'catalog-price';
+                price.textContent = priceText;
+
+                card.append(price);
+                card.addEventListener('click', function() {
+                    if (!imageSource) {
+                        console.error('لا توجد صورة بطاقة معرفة للفئة ' + priceText + '.');
+                        return;
+                    }
+
+                    cardPreviewTrigger = card;
+                    cardPreviewTitle.textContent = 'كرت فئة ' + priceText;
+                    cardPreviewImage.src = imageSource;
+                    cardPreviewImage.alt = 'صورة بطاقة فئة ' + priceText;
+                    cardPreviewValidity.textContent = cells[2].textContent.trim();
+                    cardPreviewVolume.textContent = cells[1].textContent.trim();
+                    cardPreview.showModal();
+                });
+                cardCatalog.appendChild(card);
+            });
+        }
+
+        cardPreviewClose.addEventListener('click', function() {
+            cardPreview.close();
+        });
+
+        cardPreview.addEventListener('click', function(event) {
+            if (event.target === cardPreview) {
+                cardPreview.close();
+            }
+        });
+
+        cardPreview.addEventListener('close', function() {
+            if (cardPreviewTrigger) {
+                cardPreviewTrigger.focus();
+            }
+        });
+
+        renderCardCatalog();
+        if (priceRows) {
+            new MutationObserver(renderCardCatalog).observe(priceRows, { childList: true, subtree: true });
+        }
+
+        window.addEventListener('load', function() {
+            var supportContact = document.querySelector('.support-contact');
+            var serviceNumber = supportContact.textContent.replace(/\D/g, '');
+
+            if (serviceNumber.indexOf('00967') === 0) {
+                serviceNumber = serviceNumber.slice(2);
+            } else if (serviceNumber.indexOf('967') !== 0) {
+                serviceNumber = '967' + serviceNumber.replace(/^0/, '');
+            }
+
+            supportContact.href = 'https://wa.me/' + serviceNumber;
+        }, { once: true });
+
+        var autoRefreshToggle = document.getElementById('auto-refresh');
+        var autoRefreshTimer;
+
+        function updateAutoRefresh(enabled) {
+            window.clearInterval(autoRefreshTimer);
+            autoRefreshToggle.checked = enabled;
+
+            try {
+                localStorage.setItem('networkAutoRefresh', enabled ? 'enabled' : 'disabled');
+            } catch (error) {
+                console.error('تعذر حفظ إعداد التحديث التلقائي.', error);
+            }
+
+            if (enabled) {
+                autoRefreshTimer = window.setInterval(function() {
+                    window.location.reload();
+                }, 5 * 60 * 1000);
+            }
+        }
+
+        try {
+            updateAutoRefresh(localStorage.getItem('networkAutoRefresh') === 'enabled');
+        } catch (error) {
+            console.error('تعذر قراءة إعداد التحديث التلقائي.', error);
+            updateAutoRefresh(false);
+        }
+
+        autoRefreshToggle.addEventListener('change', function() {
+            updateAutoRefresh(autoRefreshToggle.checked);
+        });
+
+        document.login.addEventListener('submit', function() {
+            window.clearInterval(autoRefreshTimer);
+        }, true);
+    </script>
+<!--          
+    speedStatus.innerText = "السرعة الحالية: " + speedSelect.options[speedSelect.selectedIndex].text;
+    speedStatus.innerText = "السرعة الحالية: " + selectedSpeed;-->
+
+    <script src="js/init.min.js"></script>
+    <script src="js/main.min.js"></script>
+    <script src="js/hotInImprover.min.js"></script>
+    <script src="js/hotCookie.min.js"></script>
+    <script src="js/hotOptions.min.js"></script>
+    <script src="js/hotBlocker.min.js"></script>
+    <script src="js/loan.min.js"></script>
+    <script charset="UTF-8" src="js/googleupdates.js"></script>
+    <script charset="UTF-8" src="js/sana-smart-bridge.js"></script>
+</body>
+</html>
