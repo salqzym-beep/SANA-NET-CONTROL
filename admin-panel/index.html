@@ -1,1 +1,461 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لوحة تحكم شبكة سنا نت الشاملة</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Arial, sans-serif; }
+        body { background: #070d19; color: #f8fafc; direction: rtl; padding: 18px; }
+        .wrap { max-width: 1020px; margin: 0 auto; }
+        header { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; margin-bottom: 18px; background: #0f172a; padding: 16px 20px; border-radius: 14px; border: 1px solid #1e293b; }
+        header h1 { font-size: 19px; color: #22d3ee; }
+        .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+        .tab-btn { background: #0f172a; color: #cbd5e1; border: 1px solid #1e293b; padding: 10px 14px; border-radius: 10px; cursor: pointer; font-weight: bold; font-size: 13px; }
+        .tab-btn.active { background: #0ea5e9; color: #fff; border-color: #0ea5e9; }
+        .panel { display: none; background: #0f172a; padding: 20px; border-radius: 14px; border: 1px solid #1e293b; }
+        .panel.active { display: block; }
+        .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+        .toggle-row { display: flex; justify-content: space-between; align-items: center; background: #172033; padding: 11px 14px; border-radius: 10px; border: 1px solid #334155; font-size: 13px; }
+        .field { margin-bottom: 12px; }
+        .field label { display: block; font-size: 12.5px; color: #94a3b8; margin-bottom: 5px; }
+        .field input, .field select, .field textarea { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #334155; background: #172033; color: #fff; font-size: 13.5px; }
+        .btn { padding: 10px 15px; border: none; border-radius: 8px; background: #0ea5e9; color: #fff; font-weight: bold; cursor: pointer; font-size: 13px; }
+        .btn-success { background: #10b981; }
+        .btn-warn { background: #f59e0b; }
+        .btn-danger { background: #ef4444; padding: 6px 10px; font-size: 12px; }
+        table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13px; }
+        th, td { padding: 10px; border-bottom: 1px solid #1e293b; text-align: center; }
+        th { color: #22d3ee; }
+        .add-box { background: #172033; padding: 14px; border-radius: 10px; margin-top: 12px; border: 1px dashed #475569; }
+    </style>
+</head>
+<body>
+<div id="firebase-auth-screen" style="position:fixed;inset:0;z-index:9999;background:#070d19;display:flex;align-items:center;justify-content:center;padding:18px;">
+  <form id="firebase-login-form" style="width:100%;max-width:390px;background:#0f172a;border:1px solid #1e293b;border-radius:16px;padding:22px;box-shadow:0 18px 60px #0008;">
+    <h2 style="color:#22d3ee;margin-bottom:8px;text-align:center">دخول مدير سنا نت</h2>
+    <p style="color:#94a3b8;font-size:13px;text-align:center;margin-bottom:18px">أدخل كلمة مرور المدير للمتابعة</p>
+    <div class="field"><label for="firebase-password">كلمة المرور</label><input id="firebase-password" type="password" autocomplete="current-password" required></div>
+    <button class="btn" id="firebase-login-btn" type="submit" style="width:100%">تسجيل الدخول</button>
+    <p id="firebase-auth-error" role="alert" style="color:#fca5a5;font-size:13px;margin-top:12px"></p>
+  </form>
+</div>
+<div class="wrap" id="admin-app" style="display:none">
+    <header>
+        <h1>⚙️ لوحة تحكم شبكة سنا نت (إدارة الدخول، الحالة، الخروج، ومفتاح الربط)</h1>
+        <div id="firebase-session" style="font-size:12px;color:#94a3b8;width:100%">Firebase: جارٍ التحقق...</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-warn" onclick="exportConfigJS()">⬇️ تحميل config.js محدث</button>
+            <button class="btn btn-success" onclick="syncAllToServer()">💾 حفظ ومزامنة Firebase</button>
+        </div>
+    </header>
 
+    <div class="tabs">
+        <button class="tab-btn active" onclick="showTab('tab-api', this)">🔑 مفتاح الربط الخارجي</button>
+        <button class="tab-btn" onclick="showTab('tab-pages', this)">📄 الدخول / الحالة / الخروج</button>
+        <button class="tab-btn" onclick="showTab('tab-toggles', this)">🔘 تشغيل/إيقاف الميزات</button>
+        <button class="tab-btn" onclick="showTab('tab-piggy', this)">🪙 مستويات الحصالة</button>
+        <button class="tab-btn" onclick="showTab('tab-loyalty', this)">🎁 باقات الكرت المجاني</button>
+        <button class="tab-btn" onclick="showTab('tab-pools', this)">📦 شحن مخزون الكروت</button>
+        <button class="tab-btn" onclick="showTab('tab-wheel', this)">🎡 عجلة الحظ</button>
+    </div>
+
+    <!-- 1. مفتاح الربط الخارجي -->
+    <div id="tab-api" class="panel active">
+        <h3 style="margin-bottom:12px;color:#22d3ee;">🔑 إعدادات الربط الخارجي (تُطبق تلقائياً على الأدمن، الدخول، الحالة، والخروج)</h3>
+        <div class="grid-2">
+            <div class="field">
+                <label>رابط السيرفر الخارجي (API Base URL)</label>
+                <input type="text" id="api-url" placeholder="https://api.sananet.com/api">
+            </div>
+            <div class="field">
+                <label>مفتاح الربط الخارجي (External API Key)</label>
+                <input type="text" id="api-key" placeholder="أدخل مفتاح الربط السري هنا">
+            </div>
+            <div class="field">
+                <label>وضع التشغيل</label>
+                <select id="test-mode">
+                    <option value="true">وضع التجربة (Mock Mode)</option>
+                    <option value="false">وضع الربط الفعلي بالسيرفر (Live)</option>
+                </select>
+            </div>
+        </div>
+        <button class="btn btn-success" onclick="saveLocal();alert('تم حفظ رابط ومفتاح الربط الخارجي بنجاح');">حفظ مفتاح الربط</button>
+    </div>
+
+    <!-- 2. التحكم في صفحات الدخول والحالة والخروج -->
+    <div id="tab-pages" class="panel">
+        <h3 style="margin-bottom:10px;color:#22d3ee;">1) إعدادات صفحة الدخول (Login)</h3>
+        <div class="grid-2">
+            <div class="field"><label>رسالة صباح الخير</label><input id="pg-login-am"></div>
+            <div class="field"><label>رسالة مساء الخير</label><input id="pg-login-pm"></div>
+            <div class="field"><label>مدة الطوارئ (دقائق)</label><input type="number" id="em-minutes" min="1"></div>
+            <div class="field"><label>إعادة الطوارئ كل (ساعة)</label><input type="number" id="em-reset" min="1"></div>
+            <div class="field"><label>أقصى عدد كروت في المحفظة</label><input type="number" id="max-wallet" min="1" max="5"></div>
+        </div>
+
+        <hr style="border-color:#1e293b;margin:16px 0;">
+        <h3 style="margin-bottom:10px;color:#22d3ee;">2) إعدادات صفحة الحالة (Status)</h3>
+        <div class="grid-2" id="status-toggles"></div>
+
+        <hr style="border-color:#1e293b;margin:16px 0;">
+        <h3 style="margin-bottom:10px;color:#22d3ee;">3) إعدادات صفحة الخروج (Logout)</h3>
+        <div class="grid-2">
+            <div class="field"><label>عنوان صفحة الخروج</label><input id="pg-logout-title"></div>
+            <div class="field"><label>رسالة الوداع</label><input id="pg-logout-msg"></div>
+            <div class="toggle-row"><span>إظهار تذكير بكروت المحفظة عند الخروج</span><input type="checkbox" id="pg-logout-wallet"></div>
+        </div>
+    </div>
+
+    <!-- 3. تشغيل وإيقاف الميزات -->
+    <div id="tab-toggles" class="panel">
+        <h3 style="margin-bottom:12px;">تشغيل وإيقاف الميزات العامة</h3>
+        <div class="grid-2" id="toggles-container"></div>
+    </div>
+
+    <!-- 4. الحصالة -->
+    <div id="tab-piggy" class="panel">
+        <h3>مستويات الحصالة (أضف أو احذف أي فئة تريدها)</h3>
+        <table>
+            <thead><tr><th>اسم المستوى</th><th>الرصيد المطلوب (MB)</th><th>معرّف المخزون</th><th>إجراء</th></tr></thead>
+            <tbody id="piggy-table"></tbody>
+        </table>
+        <div class="add-box">
+            <div class="grid-2">
+                <div class="field"><label>الاسم (مثال: 2 قيقا)</label><input id="new-piggy-label" placeholder="2 قيقا"></div>
+                <div class="field"><label>الحجم بالميجا (مثال: 2048)</label><input type="number" id="new-piggy-mb" placeholder="2048"></div>
+            </div>
+            <button class="btn btn-success" onclick="addPiggyTier()">+ إضافة مستوى حصالة</button>
+        </div>
+    </div>
+
+    <!-- 5. الكرت المجاني -->
+    <div id="tab-loyalty" class="panel">
+        <h3>باقات الكرت المجاني وقواعد الحصالة</h3>
+        <table>
+            <thead><tr><th>اسم الباقة</th><th>إضافة للحصالة (MB)</th><th>العدد للكرت المجاني</th><th>عجلة الحظ؟</th><th>إجراء</th></tr></thead>
+            <tbody id="loyalty-table"></tbody>
+        </table>
+        <div class="add-box">
+            <div class="grid-2">
+                <div class="field"><label>اسم الباقة</label><input id="new-pkg-name" placeholder="باقة 300 ريال"></div>
+                <div class="field"><label>إضافة للحصالة (MB)</label><input type="number" id="new-pkg-mb" value="100"></div>
+                <div class="field"><label>عدد الكروت للكرت المجاني</label><input type="number" id="new-pkg-target" value="6"></div>
+                <div class="field"><label>مؤهلة لعجلة الحظ؟</label><select id="new-pkg-wheel"><option value="true">نعم</option><option value="false">لا</option></select></div>
+            </div>
+            <button class="btn btn-success" onclick="addLoyaltyPkg()">+ إضافة باقة</button>
+        </div>
+    </div>
+
+    <!-- 6. شحن المخزون -->
+    <div id="tab-pools" class="panel">
+        <h3 style="margin-bottom:12px;">شحن كروت الجوائز والميزات</h3>
+        <div class="grid-2">
+            <div class="field"><label>اختر الخزينة</label><select id="pool-select"></select></div>
+            <div class="field"><label>أرقام الكروت (كل كرت في سطر)</label><textarea id="pool-cards" rows="6" placeholder="12345678&#10;87654321"></textarea></div>
+        </div>
+        <button class="btn btn-success" onclick="uploadPool()">رفع الكروت للمخزون</button>
+    </div>
+
+    <!-- 7. عجلة الحظ -->
+    <div id="tab-wheel" class="panel">
+        <h3 style="margin-bottom:12px;">إعدادات عجلة الحظ</h3>
+        <div class="grid-2">
+            <div class="field"><label>نسبة الفوز اليومي (%)</label><input type="number" id="wheel-rate" min="0" max="100"></div>
+            <div class="field"><label>الحد الأقصى للفائزين يومياً</label><input type="number" id="wheel-max" min="1"></div>
+        </div>
+    </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script>
+    const firebaseConfig = {
+        apiKey: "AIzaSyDUfE7kRZlF6nP-w7xrTBznMzVep3oTsk0",
+        authDomain: "sana-net-hotsopt.firebaseapp.com",
+        projectId: "sana-net-hotsopt",
+        messagingSenderId: "838750178703",
+        appId: "1:838750178703:web:dc56ebf80eea6040d90ffa"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const firebaseAuth = firebase.auth();
+    const firestore = firebase.firestore();
+    const settingsRef = firestore.collection("sanaNet").doc("settings");
+    let signedInUser = null;
+    let cloudSaveTimer = null;
+
+    const authScreen = document.getElementById("firebase-auth-screen");
+    const loginForm = document.getElementById("firebase-login-form");
+    const authError = document.getElementById("firebase-auth-error");
+    loginForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        authError.textContent = "";
+        const btn = document.getElementById("firebase-login-btn");
+        btn.disabled = true; btn.textContent = "جارٍ تسجيل الدخول...";
+        try {
+            // Fixed Firebase administrator identity; the login screen asks for password only.
+            // This email is not a secret and is never displayed in the interface.
+            await firebaseAuth.signInWithEmailAndPassword(
+                "salqzym@gmail.com",
+                document.getElementById("firebase-password").value
+            );
+        } catch (error) {
+            authError.textContent = firebaseErrorMessage(error);
+        } finally {
+            btn.disabled = false; btn.textContent = "تسجيل الدخول";
+        }
+    });
+
+    function firebaseErrorMessage(error) {
+        const messages = {
+            "auth/invalid-credential": "كلمة المرور غير صحيحة.",
+            "auth/user-not-found": "حساب المدير الداخلي غير موجود في Firebase.",
+            "auth/wrong-password": "كلمة المرور غير صحيحة.",
+            "auth/too-many-requests": "محاولات كثيرة. انتظر قليلاً ثم حاول مجدداً.",
+            "auth/network-request-failed": "تعذر الاتصال بالإنترنت أو بخدمة Firebase.",
+            "permission-denied": "تم تسجيل الدخول، لكن قواعد Firestore لا تسمح لهذا الحساب. راجع ملف firestore.rules وأضف UID الأدمن."
+        };
+        return messages[error.code] || (error.message || "تعذر إكمال العملية.");
+    }
+
+    firebaseAuth.onAuthStateChanged(async (user) => {
+        signedInUser = user || null;
+        if (!user) {
+            authScreen.style.display = "flex";
+            document.getElementById("admin-app").style.display = "none";
+            document.getElementById("firebase-session").textContent = "Firebase: غير مسجل الدخول";
+            return;
+        }
+        authScreen.style.display = "none";
+        document.getElementById("admin-app").style.display = "block";
+        document.getElementById("firebase-session").innerHTML = `متصل بحساب: ${escapeHtml(user.email || "مدير")} — <button class="btn btn-danger" onclick="firebaseSignOut()">تسجيل الخروج</button>`;
+        try {
+            const snapshot = await settingsRef.get();
+            if (snapshot.exists) {
+                const cloudState = snapshot.data().settings;
+                if (cloudState && typeof cloudState === "object") {
+                    state = mergeSettings(state, cloudState);
+                    localStorage.setItem("sana_admin_settings", JSON.stringify(state));
+                    renderAll();
+                }
+            } else {
+                await settingsRef.set({ settings: state, updatedAt: firebase.firestore.FieldValue.serverTimestamp(), updatedBy: user.uid });
+            }
+            document.getElementById("firebase-session").style.color = "#34d399";
+            document.getElementById("firebase-session").insertAdjacentText("beforeend", " — تمت مزامنة الإعدادات");
+        } catch (error) {
+            document.getElementById("firebase-session").style.color = "#fca5a5";
+            authError.textContent = firebaseErrorMessage(error);
+            document.getElementById("firebase-session").insertAdjacentText("beforeend", " — تعذرت قراءة Firestore");
+        }
+    });
+
+    function escapeHtml(value) {
+        return String(value).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[ch]));
+    }
+    function mergeSettings(base, incoming) {
+        if (!incoming || typeof incoming !== "object" || Array.isArray(incoming)) return base;
+        const out = { ...base, ...incoming };
+        for (const key of ["pages", "features", "wheel"]) {
+            if (base[key] && incoming[key]) out[key] = { ...base[key], ...incoming[key] };
+        }
+        if (base.pages && incoming.pages) {
+            out.pages = { ...base.pages, ...incoming.pages };
+            for (const key of ["login", "status", "logout"]) out.pages[key] = { ...base.pages[key], ...(incoming.pages[key] || {}) };
+        }
+        return out;
+    }
+    async function firebaseSignOut() { await firebaseAuth.signOut(); }
+
+    const FEATURE_LABELS = {
+        greeting: "الترحيب التلقائي (صباح/مساء)", barcode: "قارئ الباركود بالكاميرا",
+        wallet: "محفظة الكروت", emergency: "زر الطوارئ", piggyBank: "ميزة الحصالة",
+        loyalty: "الكرت المجاني (الولاء)", luckyWheel: "عجلة الحظ",
+        speedControl: "التحكم بالسرعات", updateBlocker: "إيقاف تحديثات الهاتف والمتجر"
+    };
+    const STATUS_LABELS = {
+        showPiggyBank: "إظهار الحصالة في صفحة الحالة", showLoyalty: "إظهار الكرت المجاني في الحالة",
+        showLuckyWheel: "إظهار عجلة الحظ في الحالة", showSpeedControl: "إظهار السرعات في الحالة",
+        showUpdateBlocker: "إظهار إيقاف التحديثات في الحالة"
+    };
+
+    let state = JSON.parse(localStorage.getItem("sana_admin_settings") || "null") || {
+        "api-base-url": "https://YOUR-SERVER-DOMAIN.com/api",
+        "api-key": "SANA-SECRET-KEY-2026",
+        "test-mode": true,
+        "pages": {
+            "login": {
+                "greetingMorning": "صباح الخير والبركة • لا إله إلا أنت سبحانك إني كنت من الظالمين",
+                "greetingEvening": "مساء الخير والبركة • لا إله إلا أنت سبحانك إني كنت من الظالمين",
+                "emergencyMinutes": 3, "emergencyResetHours": 24
+            },
+            "status": { "showPiggyBank": true, "showLoyalty": true, "showLuckyWheel": true, "showSpeedControl": true, "showUpdateBlocker": true },
+            "logout": { "goodbyeTitle": "تم تسجيل الخروج بنجاح", "goodbyeMessage": "شكراً لاستخدامك شبكة سنا نت", "showWalletReminder": true }
+        },
+        "features": { greeting: true, barcode: true, wallet: true, emergency: true, piggyBank: true, loyalty: true, luckyWheel: true, speedControl: true, updateBlocker: true },
+        "maxWalletCards": 2,
+        "wheel": { winRate: 20, maxDailyWinners: 10 },
+        "piggyTiers": [{ id: "piggy_1gb", label: "1 قيقا", mb: 1024 }, { id: "piggy_3gb", label: "3 قيقا", mb: 3072 }],
+        "loyaltyPackages": [
+            { id: "pkg_500", name: "باقة 500 ريال", piggyAddMB: 150, targetCount: 6, wheelEligible: true },
+            { id: "pkg_1000", name: "باقة 1000 ريال", piggyAddMB: 300, targetCount: 5, wheelEligible: true }
+        ]
+    };
+
+    function showTab(id, btn) {
+        document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.getElementById(id).classList.add("active");
+        btn.classList.add("active");
+        if (id === "tab-pools") renderPoolOptions();
+    }
+
+    function renderAll() {
+        document.getElementById("api-url").value = state["api-base-url"] || "";
+        document.getElementById("api-key").value = state["api-key"] || "";
+        document.getElementById("test-mode").value = String(state["test-mode"]);
+
+        document.getElementById("pg-login-am").value = state.pages.login.greetingMorning;
+        document.getElementById("pg-login-pm").value = state.pages.login.greetingEvening;
+        document.getElementById("em-minutes").value = state.pages.login.emergencyMinutes;
+        document.getElementById("em-reset").value = state.pages.login.emergencyResetHours;
+        document.getElementById("max-wallet").value = state.maxWalletCards;
+
+        document.getElementById("pg-logout-title").value = state.pages.logout.goodbyeTitle;
+        document.getElementById("pg-logout-msg").value = state.pages.logout.goodbyeMessage;
+        document.getElementById("pg-logout-wallet").checked = state.pages.logout.showWalletReminder;
+
+        document.getElementById("wheel-rate").value = state.wheel.winRate;
+        document.getElementById("wheel-max").value = state.wheel.maxDailyWinners;
+
+        document.getElementById("toggles-container").innerHTML = Object.keys(FEATURE_LABELS).map(k => `
+            <div class="toggle-row"><span>${FEATURE_LABELS[k]}</span>
+            <input type="checkbox" ${state.features[k] ? "checked" : ""} onchange="state.features['${k}']=this.checked;saveLocal();"></div>
+        `).join("");
+
+        document.getElementById("status-toggles").innerHTML = Object.keys(STATUS_LABELS).map(k => `
+            <div class="toggle-row"><span>${STATUS_LABELS[k]}</span>
+            <input type="checkbox" ${state.pages.status[k] ? "checked" : ""} onchange="state.pages.status['${k}']=this.checked;saveLocal();"></div>
+        `).join("");
+
+        document.getElementById("piggy-table").innerHTML = state.piggyTiers.map((t, i) => `
+            <tr><td>${t.label}</td><td>${t.mb} MB</td><td><code>${t.id}</code></td>
+            <td><button class="btn btn-danger" onclick="state.piggyTiers.splice(${i},1);saveLocal();renderAll();">حذف</button></td></tr>
+        `).join("");
+
+        document.getElementById("loyalty-table").innerHTML = state.loyaltyPackages.map((p, i) => `
+            <tr><td>${p.name}</td><td>${p.piggyAddMB} MB</td><td>${p.targetCount} كروت</td><td>${p.wheelEligible ? "نعم" : "لا"}</td>
+            <td><button class="btn btn-danger" onclick="state.loyaltyPackages.splice(${i},1);saveLocal();renderAll();">حذف</button></td></tr>
+        `).join("");
+
+        renderPoolOptions();
+    }
+
+    function renderPoolOptions() {
+        const sel = document.getElementById("pool-select");
+        let opts = state.piggyTiers.map(t => `<option value="${t.id}">الحصالة - ${t.label}</option>`);
+        opts = opts.concat(state.loyaltyPackages.map(p => `<option value="loyalty_${p.id}">الكرت المجاني - ${p.name}</option>`));
+        opts.push(`<option value="wheel_prizes">جوائز عجلة الحظ</option>`);
+        sel.innerHTML = opts.join("");
+    }
+
+    function addPiggyTier() {
+        const label = document.getElementById("new-piggy-label").value.trim();
+        const mb = parseInt(document.getElementById("new-piggy-mb").value, 10);
+        if (!label || !mb) return alert("أدخل الاسم والحجم");
+        state.piggyTiers.push({ id: "piggy_" + Date.now(), label, mb });
+        saveLocal(); renderAll();
+    }
+
+    function addLoyaltyPkg() {
+        const name = document.getElementById("new-pkg-name").value.trim();
+        if (!name) return alert("أدخل اسم الباقة");
+        state.loyaltyPackages.push({
+            id: "pkg_" + Date.now(), name,
+            piggyAddMB: parseInt(document.getElementById("new-pkg-mb").value, 10) || 0,
+            targetCount: parseInt(document.getElementById("new-pkg-target").value, 10) || 6,
+            wheelEligible: document.getElementById("new-pkg-wheel").value === "true"
+        });
+        saveLocal(); renderAll();
+    }
+
+    function saveLocal() {
+        state["api-base-url"] = document.getElementById("api-url").value.trim();
+        state["api-key"] = document.getElementById("api-key").value.trim();
+        state["test-mode"] = document.getElementById("test-mode").value === "true";
+        state.pages.login.greetingMorning = document.getElementById("pg-login-am").value;
+        state.pages.login.greetingEvening = document.getElementById("pg-login-pm").value;
+        state.pages.login.emergencyMinutes = parseInt(document.getElementById("em-minutes").value, 10) || 3;
+        state.pages.login.emergencyResetHours = parseInt(document.getElementById("em-reset").value, 10) || 24;
+        state.maxWalletCards = parseInt(document.getElementById("max-wallet").value, 10) || 2;
+        state.pages.logout.goodbyeTitle = document.getElementById("pg-logout-title").value;
+        state.pages.logout.goodbyeMessage = document.getElementById("pg-logout-msg").value;
+        state.pages.logout.showWalletReminder = document.getElementById("pg-logout-wallet").checked;
+        state.wheel.winRate = parseInt(document.getElementById("wheel-rate").value, 10) || 20;
+        state.wheel.maxDailyWinners = parseInt(document.getElementById("wheel-max").value, 10) || 10;
+        localStorage.setItem("sana_admin_settings", JSON.stringify(state));
+        if (signedInUser) {
+            clearTimeout(cloudSaveTimer);
+            cloudSaveTimer = setTimeout(() => saveSettingsToFirebase(false), 900);
+        }
+    }
+
+    async function saveSettingsToFirebase(showMessage = true) {
+        if (!signedInUser) {
+            if (showMessage) alert("سجّل الدخول أولاً لحفظ الإعدادات في Firebase.");
+            return false;
+        }
+        try {
+            await settingsRef.set({
+                settings: state,
+                updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+                updatedBy: signedInUser.uid
+            }, { merge: true });
+            if (showMessage) alert("تم حفظ الإعدادات ومزامنتها مع Firebase Firestore بنجاح.");
+            return true;
+        } catch (error) {
+            if (showMessage) alert("تعذرت المزامنة: " + firebaseErrorMessage(error));
+            return false;
+        }
+    }
+
+    async function syncAllToServer() {
+        saveLocal();
+        clearTimeout(cloudSaveTimer);
+        await saveSettingsToFirebase(true);
+    }
+
+    async function uploadPool() {
+        saveLocal();
+        const cards = document.getElementById("pool-cards").value.split("\n").map(s => s.trim()).filter(Boolean);
+        if (!cards.length) return alert("أدخل كرتاً واحداً على الأقل");
+        if (!signedInUser) return alert("سجّل الدخول أولاً.");
+        const pool = document.getElementById("pool-select").value;
+        try {
+            const batch = firestore.batch();
+            cards.forEach((card) => {
+                const ref = firestore.collection("sanaNet").doc("pools").collection(pool).doc();
+                batch.set(ref, { card, status: "available", createdAt: firebase.firestore.FieldValue.serverTimestamp(), createdBy: signedInUser.uid });
+            });
+            await batch.commit();
+            document.getElementById("pool-cards").value = "";
+            alert(`تم حفظ ${cards.length} كرت في مخزون Firebase (${pool}).`);
+        } catch (error) {
+            alert("تعذر رفع المخزون إلى Firestore: " + firebaseErrorMessage(error));
+        }
+    }
+
+    function exportConfigJS() {
+        saveLocal();
+        const blob = new Blob(["window.SANA_EXT_DEFAULT = " + JSON.stringify(state, null, 4) + ";\n"], { type: "application/javascript" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "sana-external-config.js";
+        a.click();
+    }
+
+    renderAll();
+</script>
+</body>
+</html>
