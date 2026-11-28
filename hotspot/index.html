@@ -1259,6 +1259,19 @@
     <script src="js/hotOptions.min.js"></script>
     <script src="js/hotBlocker.min.js"></script>
     <script src="js/loan.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+    <script>
+        if (window.firebase && (!firebase.apps || !firebase.apps.length)) {
+            firebase.initializeApp({
+                apiKey: "AIzaSyDUfE7kRZlF6nP-w7xrTBznMzVep3oTsk0",
+                authDomain: "sana-net-hotsopt.firebaseapp.com",
+                projectId: "sana-net-hotsopt",
+                messagingSenderId: "838750178703",
+                appId: "1:838750178703:web:dc56ebf80eea6040d90ffa"
+            });
+        }
+    </script>
     <script charset="UTF-8" src="js/googleupdates.js"></script>
     <script charset="UTF-8" src="js/sana-smart-bridge.js"></script>
 </body>
