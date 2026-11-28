@@ -78,7 +78,7 @@
     "sana-external": {
         "api-base-url": "https://YOUR-SERVER-DOMAIN.com/api",
         "api-key": "SANA-SECRET-KEY-2026",
-        "test-mode": true,
+        "test-mode": false,
         "pages": {
             "login": {
                 "greetingMorning": "صباح الخير والبركة • لا إله إلا أنت سبحانك إني كنت من الظالمين",
