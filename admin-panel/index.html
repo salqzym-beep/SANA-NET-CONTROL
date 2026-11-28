@@ -407,6 +407,14 @@
             return false;
         }
         try {
+            const publicSettings = JSON.parse(JSON.stringify(state));
+            delete publicSettings["api-key"];
+            delete publicSettings["api-base-url"];
+            await firestore.collection("sanaNet").doc("publicSettings").set({
+                settings: publicSettings,
+                updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+                updatedBy: signedInUser.uid
+            }, { merge: true });
             await settingsRef.set({
                 settings: state,
                 updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
