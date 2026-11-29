@@ -65,23 +65,24 @@ module.exports = async function handler(req, res) {
 
   try {
     const app = getAdminApp();
-    const authHeader = req.headers.authorization || "";
-    const tokenMatch = authHeader.match(/^Bearer\s+(.+)$/i);
-    if (!tokenMatch) {
-      return reply(res, 401, { ok: false, error: "AUTH_REQUIRED", message: "سجّل دخول المدير أولاً." });
-    }
-
-    let decoded;
-    try {
-      decoded = await getAuth(app).verifyIdToken(tokenMatch[1], true);
-    } catch {
-      return reply(res, 401, { ok: false, error: "INVALID_TOKEN", message: "انتهت جلسة الدخول؛ سجّل الدخول مجدداً." });
-    }
-    if (decoded.uid !== ADMIN_UID) {
-      return reply(res, 403, { ok: false, error: "ADMIN_ONLY", message: "هذه العملية مخصصة لمدير سنا نت." });
-    }
-
     const db = getFirestore(app);
+    const isRouterAgent = path.startsWith("/router/agent/");
+    let decoded = null;
+    if (!isRouterAgent) {
+      const authHeader = req.headers.authorization || "";
+      const tokenMatch = authHeader.match(/^Bearer\\s+(.+)$/i);
+      if (!tokenMatch) {
+        return reply(res, 401, { ok: false, error: "AUTH_REQUIRED", message: "سجّل دخول المدير أولاً." });
+      }
+      try {
+        decoded = await getAuth(app).verifyIdToken(tokenMatch[1], true);
+      } catch {
+        return reply(res, 401, { ok: false, error: "INVALID_TOKEN", message: "انتهت جلسة الدخول؛ سجّل الدخول مجدداً." });
+      }
+      if (decoded.uid !== ADMIN_UID) {
+        return reply(res, 403, { ok: false, error: "ADMIN_ONLY", message: "هذه العملية مخصصة لمدير سنا نت." });
+      }
+    }
 
     if (req.method === "GET" && path === "/admin/pools/summary") {
       const pools = await db.collection("sanaNet").doc("pools").listCollections();
