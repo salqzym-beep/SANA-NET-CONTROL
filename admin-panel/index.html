@@ -32,7 +32,7 @@
 </head>
 <body>
 <div id="firebase-auth-screen" style="position:fixed;inset:0;z-index:9999;background:#070d19;display:flex;align-items:center;justify-content:center;padding:18px;">
-  <form id="firebase-login-form" style="width:100%;max-width:390px;background:#0f172a;border:1px solid #1e293b;border-radius:16px;padding:22px;box-shadow:0 18px 60px #0008;">
+  <form id="firebase-login-form" onsubmit="event.preventDefault(); document.getElementById('firebase-auth-error').textContent='تعذر تشغيل تسجيل الدخول. أعد تحميل الصفحة، وإذا استمرت المشكلة فخدمة الدخول لم تُحمّل.'; return false;" style="width:100%;max-width:390px;background:#0f172a;border:1px solid #1e293b;border-radius:16px;padding:22px;box-shadow:0 18px 60px #0008;">
     <h2 style="color:#22d3ee;margin-bottom:8px;text-align:center">دخول مدير سنا نت</h2>
     <p style="color:#94a3b8;font-size:13px;text-align:center;margin-bottom:18px">أدخل كلمة مرور المدير للمتابعة</p>
     <div class="field"><label for="firebase-password">كلمة المرور</label><input id="firebase-password" type="password" autocomplete="current-password" required></div>
