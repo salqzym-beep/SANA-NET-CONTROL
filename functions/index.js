@@ -114,6 +114,8 @@ exports.api = onRequest({ region: REGION, cors: true, maxInstances: 10 }, async 
       for (const card of cards) {
         const ref = collection.doc(cardDocumentId(card));
         const outcome = await db.runTransaction(async (tx) => {
+          const matching = await tx.get(collection.where("card", "==", card).limit(1));
+          if (!matching.empty) return "duplicate";
           const existing = await tx.get(ref);
           if (existing.exists) return "duplicate";
           tx.create(ref, {
