@@ -78,7 +78,7 @@
     "sana-external": {
         "api-base-url": "https://YOUR-SERVER-DOMAIN.com/api",
         "api-key": "SANA-SECRET-KEY-2026",
-        "test-mode": false,
+        "test-mode": true,
         "pages": {
             "login": {
                 "greetingMorning": "صباح الخير والبركة • لا إله إلا أنت سبحانك إني كنت من الظالمين",
@@ -118,7 +118,7 @@
         ],
         "loyaltyPackages": [
             { "id": "pkg_500", "name": "باقة 500 ريال", "piggyAddMB": 150, "targetCount": 6, "wheelEligible": true },
-            { "id": "pkg_1000", "name": "باقة 1000 ريال", "piggyAddMB": 300, "targetCount": 5, "wheelEligible": true }
+            { "id": "pkg_1000", "name": "باقة 1000 ريال", "piggyAddMB": 300, "targetCount": 4, "wheelEligible": true }
         ],
         "speeds": [
             { "id": "eco", "label": "جيدة", "limit": "512k/1M" },
