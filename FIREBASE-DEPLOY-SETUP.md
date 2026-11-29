@@ -1,30 +1,38 @@
-# Firebase deployment setup
+# إعداد نشر SANA NET على Firebase
 
-This repository deploys the SANA NET Cloud Functions and Firestore rules from GitHub Actions.
+المستودع يجهّز نشر Cloud Functions وقواعد Firestore من GitHub Actions.
 
-## One-time GitHub setup
+## متطلبات النشر مرة واحدة
 
-1. In Firebase Console, open project `sana-net-hotsopt` and create a service account key for deployment.
-2. Give the service account the permissions needed to deploy Cloud Functions and Firestore rules (Cloud Functions Admin, Service Account User, Firebase Rules Admin, and the required project-level deployment permissions).
-3. In GitHub, open **Settings → Secrets and variables → Actions → New repository secret**.
-4. Create a secret named exactly:
+1. افتح مشروع Firebase باسم `sana-net-hotsopt`.
+2. تأكد أن خطة المشروع **Blaze** ومربوط بحساب فوترة؛ نشر Cloud Functions يتطلب خطة Blaze حتى لو كان الاستخدام ضمن الحصص المجانية.
+3. أنشئ مفتاح Service Account مخصصاً للنشر، وامنحه الصلاحيات اللازمة لنشر Cloud Functions وإدارة قواعد Firestore، بما فيها Cloud Functions Admin وService Account User وFirebase Rules Admin والصلاحيات المطلوبة على المشروع.
+4. في GitHub افتح **Settings → Secrets and variables → Actions**.
+5. أضف Repository Secret بالاسم التالي حرفياً:
 
    `FIREBASE_SERVICE_ACCOUNT_SANA_NET_HOTSOPT`
 
-5. Paste the complete JSON key file contents as the secret value.
+6. ضع محتوى ملف JSON كاملاً في قيمة السر. لا ترفع ملف المفتاح إلى المستودع ولا ترسله في المحادثات.
 
-Keep the JSON key private. Never commit it to this repository.
+## النشر التلقائي
 
-## Automatic deployment
-
-After the secret is configured, pushes to `main` that change `functions/**`, `firestore.rules`, `firebase.json`, or `.firebaserc` trigger:
+بعد إضافة السر وتفعيل الفوترة، أي تغيير على `functions/**` أو `firestore.rules` أو `firebase.json` أو `.firebaserc` في فرع `main` يشغّل فحص JavaScript ثم ينشر:
 
 ```sh
 firebase deploy --project sana-net-hotsopt --only functions,firestore:rules
 ```
 
-You can also start a deployment manually from **GitHub → Actions → Deploy SANA NET to Firebase → Run workflow**.
+يمكن تشغيله يدوياً من **GitHub → Actions → Deploy SANA NET Backend and Firestore Rules → Run workflow**.
 
-## Current backend scope
+## ما هو جاهز وما لم يكتمل
 
-The initial `health` function is only a backend health check. It does not connect to MikroTik yet. RouterOS integration must be implemented with authenticated server-side credentials and authorization checks before any router commands are exposed.
+- `health`: فحص حالة الخادم.
+- `api`: واجهة إدارية محمية بهوية Firebase UID المحدد.
+- إدارة مخزون الكروت من جهة الخادم: عرض الملخص، عرض الكروت، وإضافة دفعات مع منع التكرار.
+- لا يوجد اتصال بميكروتيك في هذه المرحلة.
+- المحفظة والحصالة والولاء والعجلة وربط عمليات الشراء الفعلية لم تكتمل بعد، ولا ينبغي اعتبار بيانات الاختبار رصيداً حقيقياً.
+- قبل تشغيل وظائف العملاء، يجب إضافة تحقق مستخدم وصلاحيات مستقلة لكل عميل وعدم الاعتماد على رقم الهاتف وحده.
+
+## فحص الخدمة
+
+بعد نجاح النشر، افتح رابط دالة `health` في منطقة `me-central1` من صفحة Firebase Functions. يجب أن يرجع JSON يحتوي `ok: true` و`routerIntegration: not-configured` إلى أن نربط الراوتر لاحقاً.
