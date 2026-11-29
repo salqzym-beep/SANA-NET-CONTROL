@@ -87,7 +87,6 @@ module.exports = async function handler(req, res) {
       return reply(res, 200, { ok: true, routerId, connected: true, command: null });
     }
 
-    const tokenMatch = authHeader.match(/^Bearer\\s+(.+)$/i);
     const tokenMatch = authHeader.match(/^Bearer\s+(.+)$/i);
     if (!tokenMatch) {
       return reply(res, 401, { ok: false, error: "AUTH_REQUIRED", message: "سجّل دخول المدير أولاً." });
@@ -102,8 +101,6 @@ module.exports = async function handler(req, res) {
     if (decoded.uid !== ADMIN_UID) {
       return reply(res, 403, { ok: false, error: "ADMIN_ONLY", message: "هذه العملية مخصصة لمدير سنا نت." });
     }
-
-    const db = getFirestore(app);
 
     if (req.method === "POST" && path === "/admin/routers/register") {
       const routerId = String((req.body && req.body.routerId) || "").trim();
