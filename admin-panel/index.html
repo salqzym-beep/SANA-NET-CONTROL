@@ -332,7 +332,7 @@
       if (!pending.length) { box.innerHTML = "<p style=\"color:#94a3b8;text-align:center;padding:20px\">لا توجد طلبات معلّقة حالياً.</p>"; return; }
       box.innerHTML = pending.map(x => {
         const date = x.createdAt && x.createdAt.toDate ? x.createdAt.toDate().toLocaleString("ar") : "وقت غير محدد";
-        return "<div style=\"background:#172033;border:1px solid #334155;border-right:4px solid #f59e0b;border-radius:10px;padding:14px;margin:9px 0\"><b>طلب باقة: "+escapeHtml(x.tierId||"")+"</b><div style=\"font-size:12px;color:#cbd5e1;margin:7px 0\">حساب العميل: "+escapeHtml(x.customerId||"")+"<br>الرصيد المطلوب: "+escapeHtml(String(x.requiredMB||0))+" MB<br>"+escapeHtml(date)+"</div><button class=\"btn btn-success\" onclick=\"approvePiggyRequest(&quot;"+escapeHtml(x.id)+"\')\">موافقة وصرف كرت</button> <button class=\"btn btn-danger\" onclick=\"rejectPiggyRequest(&quot;"+escapeHtml(x.id)+"\')\">رفض الطلب</button></div>";
+        return "<div style=\"background:#172033;border:1px solid #334155;border-right:4px solid #f59e0b;border-radius:10px;padding:14px;margin:9px 0\"><b>طلب باقة: "+escapeHtml(x.tierId||"")+"</b><div style=\"font-size:12px;color:#cbd5e1;margin:7px 0\">حساب العميل: "+escapeHtml(x.customerId||"")+"<br>الرصيد المطلوب: "+escapeHtml(String(x.requiredMB||0))+" MB<br>"+escapeHtml(date)+"</div><button class=\"btn btn-success\" onclick=\"approvePiggyRequest(&quot;"+escapeHtml(x.id)+"&quot;)\">موافقة وصرف كرت</button> <button class=\"btn btn-danger\" onclick=\"rejectPiggyRequest(&quot;"+escapeHtml(x.id)+"&quot;)\">رفض الطلب</button></div>";
       }).join("");
     }
     async function approvePiggyRequest(id) {
