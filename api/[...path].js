@@ -1,7 +1,7 @@
 const { initializeApp, cert, getApps } = require("firebase-admin/app");
 const { getAuth } = require("firebase-admin/auth");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
-const { createHash } = require("node:crypto");
+const { createHash, randomBytes, timingSafeEqual } = require("node:crypto");
 
 const ADMIN_UID = "0pBbrIWNTSNLk0MpWSbJilYVJKD";
 
@@ -26,6 +26,10 @@ function getAdminApp() {
 
 function reply(res, status, body) {
   return res.status(status).json(body);
+}
+
+function validRouterId(value) {
+  return typeof value === "string" && /^[a-zA-Z0-9_-]{3,64}$/.test(value);
 }
 
 function validPoolId(value) {
@@ -54,7 +58,7 @@ module.exports = async function handler(req, res) {
       service: "SANA NET Vercel API",
       status: "ready",
       database: "firebase-admin",
-      routerIntegration: "not-configured"
+      routerIntegration: "outbound-agent-heartbeat"
     });
   }
 
@@ -65,7 +69,24 @@ module.exports = async function handler(req, res) {
 
   try {
     const app = getAdminApp();
+    const db = getFirestore(app);
     const authHeader = req.headers.authorization || "";
+
+    if (req.method === "POST" && path === "/router-agent/heartbeat") {
+      const routerTokenMatch = authHeader.match(/^Bearer\s+(.+)$/i);
+      const body = req.body || {};
+      const routerId = String(body.routerId || "");
+      if (!routerTokenMatch || !validRouterId(routerId)) return reply(res, 401, { ok: false, error: "ROUTER_AUTH_REQUIRED" });
+      const routerRef = db.collection("sanaNet").doc("routers").collection("items").doc(routerId);
+      const routerSnap = await routerRef.get();
+      if (!routerSnap.exists || routerSnap.data().status === "disabled") return reply(res, 401, { ok: false, error: "ROUTER_NOT_REGISTERED" });
+      const expectedHash = Buffer.from(String(routerSnap.data().tokenHash || ""), "hex");
+      const suppliedHash = Buffer.from(createHash("sha256").update(routerTokenMatch[1]).digest("hex"), "hex");
+      if (expectedHash.length !== suppliedHash.length || !timingSafeEqual(expectedHash, suppliedHash)) return reply(res, 401, { ok: false, error: "INVALID_ROUTER_TOKEN" });
+      await routerRef.update({ lastSeenAt: FieldValue.serverTimestamp(), lastVersion: String(body.version || "").slice(0, 40), lastHeartbeatAt: FieldValue.serverTimestamp(), connectionStatus: "online" });
+      return reply(res, 200, { ok: true, routerId, connected: true, command: null });
+    }
+
     const tokenMatch = authHeader.match(/^Bearer\s+(.+)$/i);
     if (!tokenMatch) {
       return reply(res, 401, { ok: false, error: "AUTH_REQUIRED", message: "سجّل دخول المدير أولاً." });
@@ -81,7 +102,25 @@ module.exports = async function handler(req, res) {
       return reply(res, 403, { ok: false, error: "ADMIN_ONLY", message: "هذه العملية مخصصة لمدير سنا نت." });
     }
 
-    const db = getFirestore(app);
+    if (req.method === "POST" && path === "/admin/routers/register") {
+      const routerId = String((req.body && req.body.routerId) || "").trim();
+      const routerName = String((req.body && req.body.name) || "").trim();
+      if (!validRouterId(routerId) || !routerName || routerName.length > 80) return reply(res, 400, { ok: false, error: "INVALID_ROUTER" });
+      const routerRef = db.collection("sanaNet").doc("routers").collection("items").doc(routerId);
+      if ((await routerRef.get()).exists) return reply(res, 409, { ok: false, error: "ROUTER_EXISTS" });
+      const routerToken = randomBytes(32).toString("hex");
+      const tokenHash = createHash("sha256").update(routerToken).digest("hex");
+      await routerRef.create({ routerId, name: routerName, tokenHash, status: "active", connectionStatus: "offline", createdAt: FieldValue.serverTimestamp(), createdBy: decoded.uid });
+      return reply(res, 201, { ok: true, routerId, name: routerName, routerToken, warning: "احفظ المفتاح الآن؛ لن يظهر مرة أخرى." });
+    }
+
+    if (req.method === "GET" && path === "/admin/routers") {
+      const snap = await db.collection("sanaNet").doc("routers").collection("items").limit(100).get();
+      return reply(res, 200, { ok: true, routers: snap.docs.map(doc => {
+        const data = doc.data();
+        return { routerId: doc.id, name: data.name || doc.id, status: data.status || "active", connectionStatus: data.connectionStatus || "offline", lastVersion: data.lastVersion || null, lastSeenAt: data.lastSeenAt || null };
+      }) });
+    }
 
     if (req.method === "GET" && path === "/admin/pools/summary") {
       const pools = await db.collection("sanaNet").doc("pools").listCollections();
