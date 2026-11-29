@@ -41,8 +41,12 @@ module.exports = async function handler(req, res) {
     return res.status(204).end();
   }
 
-  const rawPath = Array.isArray(req.query.path) ? req.query.path.join("/") : String(req.query.path || "");
-  const path = "/" + rawPath.replace(/^\/+|\/+$/g, "");
+  const queryPath = Array.isArray(req.query.path)
+    ? req.query.path.join("/")
+    : String(req.query.path || "");
+  const urlPath = String(req.url || "").split("?")[0];
+  const routePath = queryPath || urlPath.replace(/^\/api\/?/, "");
+  const path = "/" + routePath.replace(/^\/+|\/+$/g, "");
 
   if (path === "/health" && req.method === "GET") {
     return reply(res, 200, {
