@@ -6,7 +6,7 @@
     "node": "26.x"
   },
   "scripts": {
-    "lint:api": "node --check api/[...path].js"
+    "lint:api": "node --check api/[...path].js && node --check api/router-event.js"
   },
   "dependencies": {
     "firebase-admin": "^13.0.2"
