@@ -1,11 +1,14 @@
-# SANA NET customer identity and duplicate protection
+# SANA NET customer identity and transaction safety
 
-## Trusted event endpoint
+## Trusted router event
 
-`POST /api/router-event` accepts only server-to-server events signed with the Vercel environment variable `SANA_ROUTER_EVENT_SECRET`.
+`POST /api/router-event` is a server-to-server endpoint. It accepts only signed events using the server-only `SANA_ROUTER_EVENT_SECRET` (minimum 32 characters).
 
-Required header:
-`x-sana-router-secret: <secret>`
+Required headers:
+- `x-sana-timestamp`: Unix timestamp in seconds; maximum clock difference is five minutes.
+- `x-sana-signature`: lowercase or uppercase hex HMAC-SHA256 of the exact canonical request string `<timestamp>.<JSON.stringify(requestBody)>`.
+
+The router integration must serialize the JSON body consistently, calculate the HMAC using the shared secret, and send it over HTTPS. The secret must never be embedded in hotspot JavaScript, config.js, or public Firestore settings.
 
 Required JSON:
 ```json
@@ -14,24 +17,37 @@ Required JSON:
   "transactionId": "unique-charge-transaction-id",
   "routerId": "stable-router-id",
   "cardCode": "actual-card-credential",
-  "eventType": "card_charged"
+  "eventType": "card_charged",
+  "packageId": "admin-configured-package-id"
 }
 ```
 
-For a later card belonging to an existing customer, the trusted router integration may additionally send `customerId: cus_<first-card-hash>`. The customer must exist and the card must not already belong to another customer.
+For a later card linked to an existing customer, a trusted router-side integration may send `customerId` only after it has authenticated the existing customer. Never let the browser choose this value.
 
-## Guarantees
-- The first card reported by an authenticated router charge event anchors the permanent customer ID (`cus_` + SHA-256 of that card).
-- Later cards can be linked only through a trusted event carrying the existing customer ID.
-- Event ID and router transaction ID are independently idempotent. Replays return `duplicate: true` and do not repeat writes.
-- Card credentials are stored only as SHA-256 hashes in the identity ledger.
-- Customer-card mapping, event ledger, transaction ledger, and audit entry are written in one Firestore transaction.
-- The endpoint does not issue rewards or invent card codes.
+## Identity and idempotency
+- The first card in a verified charge event anchors the customer identity (`cus_` plus SHA-256 of the first card credential).
+- Subsequent cards are linked only by a trusted event carrying an existing customer ID; a card already linked elsewhere is not silently reassigned.
+- Event ID and router transaction ID are independently idempotent.
+- The customer-card mapping, router event, transaction ledger and audit entry are written atomically.
+- The raw card used for identity is not stored in the identity ledger; only its SHA-256 hash is stored there.
+- A duplicate event never credits the piggy bank again.
 
-## Required deployment configuration
+## Piggy bank rules
+- A charge credits piggy MB only when the admin-published settings have test mode off, the piggy-bank feature enabled, and the event's package ID matches an admin-configured loyalty package with a positive `piggyAddMB`.
+- The browser cannot submit a balance, an MB amount, or a package credit.
+- Claiming a piggy tier reads the required MB amount from admin-published settings, checks the server-side balance and available stock, and atomically debits the balance, marks one stock card issued, writes a ledger entry and notification.
+- A repeated claim request ID returns the original claim instead of issuing another card.
+- Customer API sessions are signed with `SANA_CUSTOMER_SESSION_SECRET` (minimum 32 characters), separate from the router event secret.
 
-Set `SANA_ROUTER_EVENT_SECRET` as a server-only Vercel environment variable. Never put it in browser code, `config.js`, or public Firestore settings.
+## Required server environment variables
+- `FIREBASE_SERVICE_ACCOUNT_JSON`
+- `FIREBASE_PROJECT_ID`
+- `SANA_ROUTER_EVENT_SECRET`
+- `SANA_CUSTOMER_SESSION_SECRET`
 
-## Integration status
+Never expose any of these values in client-side files or public Firestore settings.
 
-This is the secure server-side receiver and identity ledger. It is not active until MikroTik/router integration sends real charge events. Do not simulate this endpoint from the public hotspot page. Customer-facing wallet, piggy-bank, loyalty, and wheel operations must remain disabled until a separately authenticated customer session and authoritative charge source are connected.
+## Integration status and go-live gate
+The server receiver, customer API, and transaction safeguards are implemented in the repository branch. They are not live until the environment variables are configured and the router integration sends real, signed charge events. The customer session returned by the trusted router event must be delivered to the authenticated customer's browser through a protected router/captive-portal handoff; do not expose the event endpoint or its secret to the public hotspot page.
+
+Until the real router handoff and a live end-to-end test are complete, keep customer rewards disabled in the admin panel. Do not simulate successful charges or customer sessions.
