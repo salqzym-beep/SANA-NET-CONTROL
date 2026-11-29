@@ -37,11 +37,22 @@ module.exports = async function handler(req, res) {
   if (req.method !== "POST") return send(res, 405, { ok: false, error: "METHOD_NOT_ALLOWED" });
 
   const secret = process.env.SANA_ROUTER_EVENT_SECRET;
-  if (!secret) return send(res, 503, { ok: false, error: "ROUTER_EVENT_NOT_CONFIGURED", message: "لم يتم إعداد مفتاح أحداث الراوتر على الخادم." });
-  const supplied = req.headers["x-sana-router-secret"];
-  if (!safeEqual(supplied, secret)) return send(res, 401, { ok: false, error: "UNTRUSTED_ROUTER_EVENT" });
-
+  if (!secret || secret.length < 32) return send(res, 503, { ok: false, error: "ROUTER_EVENT_NOT_CONFIGURED", message: "يلزم إعداد مفتاح أحداث الراوتر بطول 32 حرفاً على الأقل في الخادم." });
+  const timestamp = String(req.headers["x-sana-timestamp"] || "");
+  const suppliedSignature = String(req.headers["x-sana-signature"] || "");
+  const timestampNumber = Number(timestamp);
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  if (!/^\\d{10}$/.test(timestamp) || !Number.isFinite(timestampNumber) ||
+      Math.abs(nowSeconds - timestampNumber) > 300) {
+    return send(res, 401, { ok: false, error: "STALE_ROUTER_EVENT", message: "توقيت طلب الراوتر غير صالح أو انتهت صلاحيته." });
+  }
   const body = req.body || {};
+  const canonicalBody = JSON.stringify(body);
+  const expectedSignature = createHmac("sha256", secret)
+    .update(timestamp + "." + canonicalBody, "utf8").digest("hex");
+  if (!safeEqual(suppliedSignature.toLowerCase(), expectedSignature)) {
+    return send(res, 401, { ok: false, error: "INVALID_ROUTER_SIGNATURE" });
+  }
   const eventId = String(body.eventId || "").trim();
   const transactionId = String(body.transactionId || "").trim();
   const routerId = String(body.routerId || "").trim();
