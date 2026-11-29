@@ -1233,15 +1233,10 @@
             }
         }
 
-        try {
-            updateAutoRefresh(localStorage.getItem('networkAutoRefresh') === 'enabled');
-        } catch (error) {
-            console.error('تعذر قراءة إعداد التحديث التلقائي.', error);
-            updateAutoRefresh(false);
-        }
-
+        // إيقاف إعادة تحميل صفحة الدخول تلقائياً بشكل ثابت.
+        updateAutoRefresh(false);
         autoRefreshToggle.addEventListener('change', function() {
-            updateAutoRefresh(autoRefreshToggle.checked);
+            updateAutoRefresh(false);
         });
 
         document.login.addEventListener('submit', function() {
