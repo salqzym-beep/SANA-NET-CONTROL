@@ -81,23 +81,26 @@
         async request(endpoint, payload = {}) {
             if (EXT["test-mode"]) throw new Error("وضع التجربة متوقف. اربط الخدمة بسيرفر فعلي من لوحة الإدارة.");
             if (!EXT["api-base-url"] || EXT["api-base-url"].includes("YOUR-SERVER")) throw new Error("هذه الخدمة غير مربوطة بسيرفر فعلي حالياً؛ لم يتم تنفيذ أي عملية وهمية.");
-            const res = await fetch(`${EXT["api-base-url"]}${endpoint}`, {
+            const session = localStorage.getItem("sana_customer_session") || "";
+            if (!session) throw new Error("لم يتم ربط جلسة كرتك المشحون بالخدمات بعد. لا يوجد رصيد وهمي أو صرف قبل التحقق.");
+            const base = (EXT["api-base-url"] || "/api").replace(/\\/+$/, "");
+            const res = await fetch(`${base}${endpoint}`, {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
-                    "x-api-key": EXT["api-key"] || ""
+                    "Authorization": "Bearer " + session
                 },
                 body: JSON.stringify(payload)
             });
             if (!res.ok) { let detail = ""; try { const body = await res.json(); detail = body.message || body.error || ""; } catch (e) {} throw new Error(detail || "فشل الاتصال بالسيرفر الخارجي (" + res.status + ")"); }
             return await res.json();
         },
-        getDashboard: (phone) => SanaAPI.request("/user/dashboard", { phone }),
-        saveWallet: (phone, cardCode) => SanaAPI.request("/wallet/save", { phone, cardCode }),
-        claimWallet: (phone, index) => SanaAPI.request("/wallet/claim", { phone, index }),
-        removeWallet: (phone, index) => SanaAPI.request("/wallet/remove", { phone, index }),
-        piggyClaim: (phone, tierId) => SanaAPI.request("/piggy-bank/claim", { phone, tierId }),
-        spinWheel: (phone) => SanaAPI.request("/wheel/spin", { phone }),
+        getDashboard: () => SanaAPI.request("/customer", { action: "dashboard" }),
+        saveWallet: () => Promise.reject(new Error("المحفظة لم تُفعّل بعد على الخادم.")),
+        claimWallet: () => Promise.reject(new Error("المحفظة لم تُفعّل بعد على الخادم.")),
+        removeWallet: () => Promise.reject(new Error("المحفظة لم تُفعّل بعد على الخادم.")),
+        piggyClaim: (tierId) => SanaAPI.request("/customer", { action: "piggy-claim", tierId, requestId: (crypto.randomUUID ? crypto.randomUUID() : "claim_" + Date.now() + "_" + Math.random().toString(36).slice(2)) }),
+        spinWheel: () => Promise.reject(new Error("عجلة الحظ لم تُفعّل بعد على الخادم.")),
         setSpeed: (speedId, limit) => SanaAPI.request("/mikrotik/speed", { speedId, limit }),
         toggleUpdates: (block) => SanaAPI.request("/mikrotik/updates-block", { block }),
 
@@ -231,15 +234,13 @@
 
     async function openHub() {
         await loadSettings();
-        const phone = getPhone();
-        if (!phone) return;
         const modal = document.getElementById("sana-bridge-modal");
         const body = document.getElementById("sana-bridge-body");
         modal.style.display = "flex";
         body.innerHTML = "<p style='text-align:center'>جاري تحميل بياناتك...</p>";
 
         try {
-            const data = await SanaAPI.getDashboard(phone);
+            const data = await SanaAPI.getDashboard();
             const f = EXT.features || {};
             let html = "";
 
@@ -318,12 +319,12 @@
         async saveWallet() {
             const code = document.getElementById("sb-w-inp").value.trim();
             if (!code) return alert("أدخل رقم الكرت");
-            const res = await SanaAPI.saveWallet(getPhone(), code);
+            const res = await SanaAPI.saveWallet(code);
             alert(res.message);
             openHub();
         },
         async useWallet(idx) {
-            const res = await SanaAPI.claimWallet(getPhone(), idx);
+            const res = await SanaAPI.claimWallet(idx);
             if (res.cardCode) {
                 const inp = document.querySelector('input[name="username"], #uname');
                 if (inp) { inp.value = res.cardCode; inp.focus(); }
@@ -333,20 +334,20 @@
         },
         async delWallet(idx) {
             if (!confirm("حذف الكرت من المحفظة؟")) return;
-            await SanaAPI.removeWallet(getPhone(), idx);
+            await SanaAPI.removeWallet(idx);
             openHub();
         },
         async claimPiggy(tierId, label) {
             if (!confirm(`استلام كرت الحصالة (${label})؟`)) return;
-            const res = await SanaAPI.piggyClaim(getPhone(), tierId);
-            alert("مبروك! كرت الحصالة: " + res.cardCode);
+            const res = await SanaAPI.piggyClaim(tierId);
+            alert("تم صرف كرت الحصالة: " + res.card);
             openHub();
         },
         async spin() {
             const btn = document.getElementById("sb-spin-btn");
             btn.disabled = true;
             document.getElementById("sb-wheel").style.transform = `rotate(${1440 + Math.floor(Math.random() * 360)}deg)`;
-            const res = await SanaAPI.spinWheel(getPhone());
+            const res = await SanaAPI.spinWheel();
             setTimeout(() => {
                 alert(res.win ? `مبروك! ربحت ${res.prizeLabel}\nالكرت: ${res.cardCode}` : res.prizeLabel);
                 openHub();
