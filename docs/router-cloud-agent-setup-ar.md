@@ -26,9 +26,8 @@
 - YOUR_ROUTER_ID بالمعرّف المسجل نفسه.
 - PASTE_ONE_TIME_ROUTER_TOKEN_HERE بالرمز الذي ظهر عند التسجيل.
 
-استورد الملف من Terminal/Winbox. ثم أضف Scheduler لتشغيل السكربت كل دقيقة:
+من Winbox افتح System → Scripts → Add، واجعل الاسم `sana-cloud-heartbeat`، ثم الصق محتوى الملف في خانة Source واحفظ. لا تستورد الملف مباشرة كأوامر Terminal لأنه محتوى سكربت وليس ملف إعدادات كامل. بعد ذلك أضف Scheduler لتشغيله كل دقيقة:
 `/system scheduler add name=sana-cloud-heartbeat interval=1m on-event="/system script run sana-cloud-heartbeat"`
-قبل ذلك احفظ محتوى الملف كـ System Script باسم `sana-cloud-heartbeat` أو أنشئه من Winbox.
 
 ## 4) التحقق
 - نفّذ السكربت يدوياً مرة.
