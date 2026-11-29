@@ -548,7 +548,8 @@
         const pool = document.getElementById("pool-select").value;
         try {
             const token = await signedInUser.getIdToken(true);
-            const apiBase = (state["api-base-url"] || "/api").replace(/\/+$/, "");
+            const configuredApiBase = state["api-base-url"] || "/api";
+            const apiBase = configuredApiBase.includes("YOUR-SERVER") ? "/api" : configuredApiBase.replace(/\/+$/, "");
             const response = await fetch(apiBase + "/admin/pools/upload", {
                 method: "POST",
                 headers: {
