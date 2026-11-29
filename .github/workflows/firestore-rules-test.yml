@@ -46,4 +46,4 @@ jobs:
         run: npm install
 
       - name: Run Firestore security rules tests
-        run: npx --yes firebase-tools emulators:exec --only firestore --project demo-sana-net "npm --prefix functions test"
+        run: npx --yes firebase-tools emulators:exec --only firestore --project sana-net-hotsopt "npm --prefix functions test"
