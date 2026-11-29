@@ -99,41 +99,33 @@ module.exports = async function handler(req, res) {
       }
 
       const claimRef = db.collection("sanaNet").doc("customerClaims").collection("items").doc(session.sub + "_" + requestId);
-      const poolRef = db.collection("sanaNet").doc("pools").collection(tierId);
       const result = await db.runTransaction(async tx => {
-        const [customerSnap, claimSnap, stockSnap] = await Promise.all([
-          tx.get(customerRef), tx.get(claimRef), tx.get(poolRef.where("status", "==", "available").limit(1))
-        ]);
+        const [customerSnap, claimSnap] = await Promise.all([tx.get(customerRef), tx.get(claimRef)]);
         if (!customerSnap.exists || customerSnap.data().status !== "active") throw new Error("CUSTOMER_INACTIVE");
-        if (claimSnap.exists) return { duplicate: true, card: claimSnap.data().card || null };
+        if (claimSnap.exists) {
+          const existing = claimSnap.data();
+          return { duplicate: true, status: existing.status || "pending", requestId, tierId: existing.tierId };
+        }
         const balance = Math.max(0, Number(customerSnap.data().piggyMB) || 0);
         if (balance < requiredMB) throw new Error("INSUFFICIENT_PIGGY_BALANCE");
-        if (stockSnap.empty) throw new Error("OUT_OF_STOCK");
-        const stockDoc = stockSnap.docs[0];
-        const card = stockDoc.data().card;
-        if (typeof card !== "string" || !card) throw new Error("INVALID_STOCK_CARD");
-        tx.update(customerRef, { piggyMB: balance - requiredMB, updatedAt: FieldValue.serverTimestamp() });
-        tx.update(stockDoc.ref, {
-          status: "issued", issuedTo: session.sub, issuedAt: FieldValue.serverTimestamp(),
-          issuedBy: "piggy-bank", claimRequestId: requestId
-        });
         tx.create(claimRef, {
           customerId: session.sub, type: "piggy_bank", tierId, requiredMB,
-          card, stockId: stockDoc.id, createdAt: FieldValue.serverTimestamp()
+          status: "pending", requestId, createdAt: FieldValue.serverTimestamp()
         });
-        tx.create(db.collection("sanaNet").doc("customerLedger").collection("items").doc("piggy_" + session.sub + "_" + requestId), {
-          customerId: session.sub, type: "piggy_claim", deltaMB: -requiredMB,
-          balanceAfterMB: balance - requiredMB, tierId, requestId,
-          createdAt: FieldValue.serverTimestamp()
-        });
-        tx.create(db.collection("sanaNet").doc("notifications").collection("items").doc("piggy_" + session.sub + "_" + requestId), {
-          title: "صرف من الحصالة", message: "تم صرف باقة من رصيد الحصالة.",
-          details: tier.label || tierId, type: "success", customerId: session.sub,
+        tx.create(db.collection("sanaNet").doc("notifications").collection("items").doc("piggy_request_" + session.sub + "_" + requestId), {
+          title: "طلب استلام من الحصالة",
+          message: "يوجد طلب جديد لاستلام باقة من رصيد الحصالة بانتظار موافقة المدير.",
+          details: tier.label || tierId, type: "info", customerId: session.sub,
           createdAt: FieldValue.serverTimestamp(), source: "customer-api"
         });
-        return { duplicate: false, card, balanceAfterMB: balance - requiredMB };
+        return { duplicate: false, status: "pending", requestId, tierId, balanceMB: balance };
       });
-      return reply(res, 200, { ok: true, ...result, message: result.duplicate ? "هذه العملية سبق تنفيذها." : "تم الصرف بنجاح." });
+      return reply(res, 200, {
+        ok: true, ...result,
+        message: result.duplicate
+          ? (result.status === "approved" ? "تمت الموافقة على هذا الطلب سابقاً." : "طلبك مسجل بالفعل وبانتظار مراجعة الإدارة.")
+          : "تم إرسال طلبك إلى لوحة التحكم. سيتم صرف الكرت بعد موافقة الإدارة."
+      });
     }
 
     return reply(res, 404, { ok: false, error: "UNKNOWN_ACTION" });
