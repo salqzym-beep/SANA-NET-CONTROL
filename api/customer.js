@@ -100,12 +100,17 @@ module.exports = async function handler(req, res) {
 
       const claimRef = db.collection("sanaNet").doc("customerClaims").collection("items").doc(session.sub + "_" + requestId);
       const result = await db.runTransaction(async tx => {
-        const [customerSnap, claimSnap] = await Promise.all([tx.get(customerRef), tx.get(claimRef)]);
+        const [customerSnap, claimSnap, pendingSnap] = await Promise.all([
+          tx.get(customerRef), tx.get(claimRef),
+          tx.get(db.collection("sanaNet").doc("customerClaims").collection("items").where("customerId", "==", session.sub).limit(20))
+        ]);
         if (!customerSnap.exists || customerSnap.data().status !== "active") throw new Error("CUSTOMER_INACTIVE");
         if (claimSnap.exists) {
           const existing = claimSnap.data();
           return { duplicate: true, status: existing.status || "pending", requestId, tierId: existing.tierId };
         }
+        const pending = pendingSnap.docs.find(doc => doc.data().status === "pending");
+        if (pending) return { duplicate: true, status: "pending", requestId: pending.data().requestId || pending.id, tierId: pending.data().tierId };
         const balance = Math.max(0, Number(customerSnap.data().piggyMB) || 0);
         if (balance < requiredMB) throw new Error("INSUFFICIENT_PIGGY_BALANCE");
         tx.create(claimRef, {
