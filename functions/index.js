@@ -72,7 +72,7 @@ exports.api = onRequest({ region: REGION, cors: true, maxInstances: 10 }, async 
   }
   if (!(await requireAdmin(req, res))) return;
 
-  const path = (req.path || "/").replace(/\\/+$/, "") || "/";
+    const path = (req.path || "/").replace(/\/+$/, "") || "/";
   try {
     if (req.method === "GET" && path === "/admin/pools/summary") {
       const pools = await db.collection("sanaNet").doc("pools").listCollections();
