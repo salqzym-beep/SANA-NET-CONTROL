@@ -6,6 +6,8 @@ on:
       - main
     paths:
       - "functions/**"
+      - "api/**"
+      - "package.json"
       - "firestore.rules"
       - "firebase.json"
       - ".firebaserc"
@@ -30,6 +32,11 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+
+      - name: Install and validate Vercel API
+        run: |
+          npm install --package-lock=false
+          npm run lint:api
 
       - name: Install and validate Cloud Functions
         working-directory: functions
