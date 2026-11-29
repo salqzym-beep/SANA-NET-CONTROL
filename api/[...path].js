@@ -3,7 +3,7 @@ const { getAuth } = require("firebase-admin/auth");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { createHash } = require("node:crypto");
 
-const ADMIN_UID = "0pBbrIWNTSNLk0MpWSbJilYVJKD2";
+const ADMIN_UID = "0pBbrIWNTSNLk0MpWSbJilYVJKD";
 
 function getAdminApp() {
   if (getApps().length) return getApps()[0];
