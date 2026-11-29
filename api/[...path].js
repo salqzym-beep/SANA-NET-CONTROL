@@ -192,14 +192,14 @@ module.exports = async function handler(req, res) {
         return reply(res, 200, { ok: true, routerId, serverTime: new Date().toISOString() });
       }
       if (req.method === "GET" && path === "/router/agent/next") {
-        const snap = await db.collection("sanaNet").doc("routerCommands").collection(routerId)
-          .where("status", "==", "queued").orderBy("createdAt", "asc").limit(1).get();
+        const commandsRef = db.collection("sanaNet").doc("routerCommands").collection(routerId);
+        const snap = await commandsRef.where("status", "==", "queued").orderBy("createdAt", "asc").limit(1).get();
         if (snap.empty) return reply(res, 200, { ok: true, command: null });
         const doc = snap.docs[0];
         const claimed = await db.runTransaction(async tx => {
           const fresh = await tx.get(doc.ref);
           if (!fresh.exists || fresh.data().status !== "queued") return null;
-          tx.update(doc.ref, { status: "claimed", claimedAt: FieldValue.serverTimestamp() });
+          tx.update(doc.ref, { status: "claimed", claimedAt: FieldValue.serverTimestamp(), attempts: FieldValue.increment(1) });
           return { id: doc.id, action: fresh.data().action, payload: fresh.data().payload || {} };
         });
         return reply(res, 200, { ok: true, command: claimed });
@@ -208,15 +208,27 @@ module.exports = async function handler(req, res) {
         const body = req.body || {};
         const commandId = String(body.commandId || "");
         if (!/^[a-zA-Z0-9_-]{8,120}$/.test(commandId)) return reply(res, 400, { ok: false, error: "INVALID_COMMAND_ID" });
-        const result = {
-          status: body.ok === true ? "completed" : "failed",
-          result: String(body.result || "").slice(0, 2000),
-          completedAt: FieldValue.serverTimestamp()
-        };
-        await db.collection("sanaNet").doc("routerCommands").collection(routerId).doc(commandId).set(result, { merge: true });
+        const commandRef = db.collection("sanaNet").doc("routerCommands").collection(routerId).doc(commandId);
+        const updated = await db.runTransaction(async tx => {
+          const current = await tx.get(commandRef);
+          if (!current.exists || current.data().status !== "claimed") return false;
+          tx.update(commandRef, {
+            status: body.ok === true ? "completed" : "failed",
+            result: String(body.result || "").slice(0, 2000),
+            completedAt: FieldValue.serverTimestamp()
+          });
+          return true;
+        });
+        if (!updated) return reply(res, 409, { ok: false, error: "COMMAND_NOT_CLAIMED" });
         return reply(res, 200, { ok: true });
       }
       return reply(res, 404, { ok: false, error: "ROUTER_AGENT_ROUTE_NOT_FOUND" });
+    }
+
+    if (path === "/admin/router/commands" && req.method === "GET") {
+      const snap = await db.collection("sanaNet").doc("routerCommands").collection("SANA-NET")
+        .orderBy("createdAt", "desc").limit(30).get();
+      return reply(res, 200, { ok: true, commands: snap.docs.map(doc => ({ id: doc.id, ...doc.data() })) });
     }
 
     if (path === "/admin/router/status" && req.method === "GET") {
