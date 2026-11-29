@@ -7,7 +7,7 @@
     const DEFAULT_EXT = {
         "api-base-url": "https://YOUR-SERVER-DOMAIN.com/api",
         "api-key": "SANA-SECRET-KEY-2026",
-        "test-mode": false,
+        "test-mode": true,
         "pages": {
             "login": {
                 "greetingMorning": "صباح الخير والبركة • لا إله إلا أنت سبحانك إني كنت من الظالمين",
@@ -39,7 +39,7 @@
         ],
         "loyaltyPackages": [
             { "id": "pkg_500", "name": "باقة 500 ريال", "piggyAddMB": 150, "targetCount": 6, "wheelEligible": true },
-            { "id": "pkg_1000", "name": "باقة 1000 ريال", "piggyAddMB": 300, "targetCount": 5, "wheelEligible": true }
+            { "id": "pkg_1000", "name": "باقة 1000 ريال", "piggyAddMB": 300, "targetCount": 4, "wheelEligible": true }
         ],
         "speeds": [
             { "id": "eco", "label": "جيدة", "limit": "512k/1M" },
@@ -111,9 +111,9 @@
                 const pkgs = EXT.loyaltyPackages || [];
                 return {
                     walletCards: getCards(),
-                    piggyBank: { currentMB: 1200, tiers },
-                    loyalty: pkgs.map(p => ({ id: p.id, name: p.name, current: Math.max(1, p.targetCount - 1), target: p.targetCount })),
-                    wheel: { eligible: true, spunForCurrentCard: false },
+                    piggyBank: { currentMB: 0, tiers },
+                    loyalty: pkgs.map(p => ({ id: p.id, name: p.name, current: 0, target: p.targetCount })),
+                    wheel: { eligible: false, spunForCurrentCard: false },
                     currentSpeed: localStorage.getItem("sana_mock_speed") || "max",
                     updatesBlocked: localStorage.getItem("sana_mock_upd") === "true"
                 };
