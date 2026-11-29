@@ -83,6 +83,26 @@ module.exports = async function handler(req, res) {
 
     const db = getFirestore(app);
 
+    if (req.method === "POST" && path === "/admin/routers/register") {
+      const routerId = String((req.body && req.body.routerId) || "").trim();
+      const routerName = String((req.body && req.body.name) || "").trim();
+      if (!validRouterId(routerId) || !routerName || routerName.length > 80) return reply(res, 400, { ok: false, error: "INVALID_ROUTER" });
+      const routerRef = db.collection("sanaNet").doc("routers").collection("items").doc(routerId);
+      if ((await routerRef.get()).exists) return reply(res, 409, { ok: false, error: "ROUTER_EXISTS" });
+      const routerToken = randomBytes(32).toString("hex");
+      const tokenHash = createHash("sha256").update(routerToken).digest("hex");
+      await routerRef.create({ routerId, name: routerName, tokenHash, status: "active", connectionStatus: "offline", createdAt: FieldValue.serverTimestamp(), createdBy: decoded.uid });
+      return reply(res, 201, { ok: true, routerId, name: routerName, routerToken, warning: "احفظ المفتاح الآن؛ لن يظهر مرة أخرى." });
+    }
+
+    if (req.method === "GET" && path === "/admin/routers") {
+      const snap = await db.collection("sanaNet").doc("routers").collection("items").limit(100).get();
+      return reply(res, 200, { ok: true, routers: snap.docs.map(doc => {
+        const data = doc.data();
+        return { routerId: doc.id, name: data.name || doc.id, status: data.status || "active", connectionStatus: data.connectionStatus || "offline", lastVersion: data.lastVersion || null, lastSeenAt: data.lastSeenAt || null };
+      }) });
+    }
+
     if (req.method === "GET" && path === "/admin/pools/summary") {
       const pools = await db.collection("sanaNet").doc("pools").listCollections();
       const result = {};
