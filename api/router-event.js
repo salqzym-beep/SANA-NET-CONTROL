@@ -5,7 +5,7 @@
  */
 const { initializeApp, cert, getApps } = require("firebase-admin/app");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
-const { createHash, timingSafeEqual } = require("node:crypto");
+const { createHash, timingSafeEqual, createHmac } = require("node:crypto");
 
 function app() {
   if (getApps().length) return getApps()[0];
@@ -22,6 +22,14 @@ function safeEqual(a, b) {
   return left.length === right.length && timingSafeEqual(left, right);
 }
 function send(res, status, body) { return res.status(status).json(body); }
+function issueSession(customerId) {
+  const secret = process.env.SANA_CUSTOMER_SESSION_SECRET;
+  if (!secret || secret.length < 32) return null;
+  const now = Math.floor(Date.now() / 1000);
+  const payload = Buffer.from(JSON.stringify({ sub: customerId, aud: "sana-net-customer", iat: now, exp: now + 60 * 60 * 24 * 30 })).toString("base64url");
+  const signature = createHmac("sha256", secret).update(payload).digest("base64url");
+  return payload + "." + signature;
+}
 
 module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -39,7 +47,7 @@ module.exports = async function handler(req, res) {
   const routerId = String(body.routerId || "").trim();
   const cardCode = String(body.cardCode || "").trim();
   const eventType = String(body.eventType || "").trim();
-  const linkedCustomerId = String(body.customerId || "").trim();
+  const linkedCustomerId = String(body.customerId || "").trim();\n  const packageId = String(body.packageId || "").trim();
   if (!/^[a-zA-Z0-9_-]{8,128}$/.test(eventId) ||
       !/^[a-zA-Z0-9_-]{4,128}$/.test(transactionId) ||
       !/^[a-zA-Z0-9_-]{2,80}$/.test(routerId) ||
@@ -55,11 +63,12 @@ module.exports = async function handler(req, res) {
     const cardHash = hash(cardCode);
     const cardRef = db.collection("sanaNet").doc("customerCards").collection("items").doc(cardHash);
     const requestedCustomerRef = linkedCustomerId ? db.collection("sanaNet").doc("customers").collection("items").doc(linkedCustomerId) : null;
+    const settingsRef = db.collection("sanaNet").doc("publicSettings");
     const result = await db.runTransaction(async tx => {
-      const reads = [tx.get(eventRef), tx.get(transactionRef), tx.get(cardRef)];
+      const reads = [tx.get(eventRef), tx.get(transactionRef), tx.get(cardRef), tx.get(settingsRef)];
       if (requestedCustomerRef) reads.push(tx.get(requestedCustomerRef));
-      const [eventSnap, transactionSnap, cardSnap, requestedCustomerSnap] = await Promise.all(reads);
-      if (eventSnap.exists || transactionSnap.exists) return { duplicate: true, customerId: cardSnap.exists ? cardSnap.data().customerId : null };
+      const [eventSnap, transactionSnap, cardSnap, settingsSnap, requestedCustomerSnap] = await Promise.all(reads);
+      if (eventSnap.exists || transactionSnap.exists) return { duplicate: true, customerId: cardSnap.exists ? cardSnap.data().customerId : null, piggyAddedMB: 0 };
 
       let customerId;
       let isFirstCard = false;
@@ -69,14 +78,33 @@ module.exports = async function handler(req, res) {
         // The first genuinely charged card becomes the permanent account anchor.
         customerId = "cus_" + cardHash;
         isFirstCard = true;
-        const customerRef = db.collection("sanaNet").doc("customers").collection("items").doc(customerId);
+      }
+      const customerRef = db.collection("sanaNet").doc("customers").collection("items").doc(customerId);
+      const customerSnap = requestedCustomerRef && requestedCustomerRef.id === customerId
+        ? requestedCustomerSnap
+        : await tx.get(customerRef);
+      const settings = settingsSnap.exists ? (settingsSnap.data().settings || {}) : {};
+      const loyalty = Array.isArray(settings.loyaltyPackages) ? settings.loyaltyPackages : [];
+      const matchedPackage = loyalty.find(item => item && item.id === packageId);
+      const piggyEnabled = settings.features && settings.features.piggyBank === true;
+      const piggyAddedMB = piggyEnabled && matchedPackage && Number.isFinite(Number(matchedPackage.piggyAddMB))
+        ? Math.max(0, Math.floor(Number(matchedPackage.piggyAddMB))) : 0;
+      if (!customerSnap.exists && !isFirstCard) {
+        throw new Error("CUSTOMER_IDENTITY_NOT_FOUND");
+      }
+      const currentPiggyMB = customerSnap.exists ? Math.max(0, Number(customerSnap.data().piggyMB) || 0) : 0;
+
+      if (isFirstCard) {
         tx.create(customerRef, {
           customerId,
           firstCardHash: cardHash,
           identityType: "first_charged_card",
+          piggyMB: piggyAddedMB,
           createdAt: FieldValue.serverTimestamp(),
           status: "active"
         });
+      } else if (piggyAddedMB > 0) {
+        tx.update(customerRef, { piggyMB: currentPiggyMB + piggyAddedMB, updatedAt: FieldValue.serverTimestamp() });
       }
 
       tx.set(cardRef, {
@@ -95,7 +123,9 @@ module.exports = async function handler(req, res) {
         cardHash,
         customerId,
         createdAt: FieldValue.serverTimestamp(),
-        processed: true
+        processed: true,
+        packageId: packageId || null,
+        piggyAddedMB
       });
       tx.create(transactionRef, {
         transactionId,
@@ -113,7 +143,7 @@ module.exports = async function handler(req, res) {
         transactionId,
         createdAt: FieldValue.serverTimestamp()
       });
-      return { duplicate: false, customerId, firstCard: isFirstCard };
+      return { duplicate: false, customerId, firstCard: isFirstCard, piggyAddedMB };
     });
 
     return send(res, 200, {
@@ -121,6 +151,8 @@ module.exports = async function handler(req, res) {
       duplicate: result.duplicate,
       customerId: result.customerId,
       firstCard: result.firstCard === true,
+      piggyAddedMB: result.piggyAddedMB || 0,
+      customerSession: result.customerId ? issueSession(result.customerId) : null,
       message: result.duplicate ? "تم التعرف على العملية المكررة دون إعادة تنفيذها." : "تم تسجيل حدث الشحن الموثوق وربط الكرت بهوية المستخدم."
     });
   } catch (error) {
