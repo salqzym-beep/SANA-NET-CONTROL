@@ -385,8 +385,8 @@
     };
 
     let state = JSON.parse(localStorage.getItem("sana_admin_settings") || "null") || {
-        "api-base-url": "https://YOUR-SERVER-DOMAIN.com/api",
-        "api-key": "SANA-SECRET-KEY-2026",
+        "api-base-url": "/api",
+        "api-key": "",
         "test-mode": true,
         "pages": {
             "login": {
@@ -544,19 +544,33 @@
         const cards = document.getElementById("pool-cards").value.split("\n").map(s => s.trim()).filter(Boolean);
         if (!cards.length) return alert("أدخل كرتاً واحداً على الأقل");
         if (!signedInUser) return alert("سجّل الدخول أولاً.");
+        if (cards.length > 500) return alert("الحد الأقصى 500 كرت في كل دفعة.");
         const pool = document.getElementById("pool-select").value;
         try {
-            const batch = firestore.batch();
-            cards.forEach((card) => {
-                const ref = firestore.collection("sanaNet").doc("pools").collection(pool).doc();
-                batch.set(ref, { card, status: "available", createdAt: firebase.firestore.FieldValue.serverTimestamp(), createdBy: signedInUser.uid });
+            const token = await signedInUser.getIdToken(true);
+            const apiBase = (state["api-base-url"] || "/api").replace(/\/+$/, "");
+            const response = await fetch(apiBase + "/admin/pools/upload", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": "Bearer " + token
+                },
+                body: JSON.stringify({ poolId: pool, cards })
             });
-            await batch.commit();
-            await addAdminNotification("تم شحن مخزون الكروت", "تمت إضافة " + cards.length + " كرت إلى الخزينة " + pool + ".", "عدد الكروت: " + cards.length, "success");
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok || !result.ok) {
+                throw new Error(result.message || result.error || "HTTP " + response.status);
+            }
             document.getElementById("pool-cards").value = "";
-            alert(`تم حفظ ${cards.length} كرت في مخزون Firebase (${pool}).`);
+            await addAdminNotification(
+                "تم شحن مخزون الكروت",
+                "أضيف " + result.added + " كرت إلى الخزينة " + pool + ".",
+                "المكرر أو الموجود مسبقاً: " + result.duplicates,
+                "success"
+            );
+            alert("تمت العملية: أضيف " + result.added + " كرت، وتم تجاوز " + result.duplicates + " كرت مكرر.");
         } catch (error) {
-            alert("تعذر رفع المخزون إلى Firestore: " + firebaseErrorMessage(error));
+            alert("تعذر رفع المخزون عبر خادم Vercel: " + (error.message || firebaseErrorMessage(error)));
         }
     }
 
