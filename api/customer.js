@@ -60,6 +60,14 @@ module.exports = async function handler(req, res) {
         ok: true,
         customerId: session.sub,
         piggyMB: Math.max(0, Number(data.piggyMB) || 0),
+        piggyBank: {
+          currentMB: Math.max(0, Number(data.piggyMB) || 0),
+          tiers: settings.features && settings.features.piggyBank && Array.isArray(settings.piggyTiers)
+            ? settings.piggyTiers.map(t => ({ id: t.id, label: t.label, mb: Number(t.mb) || 0 })) : []
+        },
+        walletCards: [],
+        loyalty: [],
+        wheel: { eligible: false, spunForCurrentCard: true },
         features: {
           wallet: !!(settings.features && settings.features.wallet),
           piggyBank: !!(settings.features && settings.features.piggyBank),
