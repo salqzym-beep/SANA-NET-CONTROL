@@ -337,12 +337,16 @@
     }
     async function addAdminNotification(title, message, details = "", type = "info") {
         if (!signedInUser || signedInUser.uid !== ADMIN_UID) return;
-        await notificationsRef.add({
-            title, message, details, type,
-            createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-            createdBy: signedInUser.uid,
-            source: "admin-panel"
-        });
+        try {
+            await notificationsRef.add({
+                title, message, details, type,
+                createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+                createdBy: signedInUser.uid,
+                source: "admin-panel"
+            });
+        } catch (error) {
+            console.warn("تعذر تسجيل الإشعار دون التأثير على العملية الأصلية:", error);
+        }
     }
     function markNotificationsSeen() {
         localStorage.setItem("sana_notifications_seen_at", String(Date.now()));
