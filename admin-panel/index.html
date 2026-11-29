@@ -58,6 +58,16 @@
         <button class="tab-btn" onclick="showTab('tab-loyalty', this)">🎁 باقات الكرت المجاني</button>
         <button class="tab-btn" onclick="showTab('tab-pools', this)">📦 شحن مخزون الكروت</button>
         <button class="tab-btn" onclick="showTab('tab-wheel', this)">🎡 عجلة الحظ</button>
+        <button class="tab-btn" onclick="showTab('tab-notifications', this)" id="notifications-tab">🔔 الإشعارات <span id="notification-count" style="background:#ef4444;color:white;border-radius:20px;padding:2px 7px;font-size:11px">0</span></button>
+    </div>
+
+    <div id="tab-notifications" class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+            <h3 style="color:#22d3ee">🔔 سجل إشعارات وعمليات سنا نت</h3>
+            <button class="btn" onclick="markNotificationsSeen()">تحديد الكل كمقروء</button>
+        </div>
+        <p style="color:#94a3b8;font-size:12px;margin-bottom:12px">تظهر هنا التعديلات والعمليات التي تم تسجيلها فعلياً.</p>
+        <div id="notifications-list"><p style="color:#94a3b8;text-align:center">جارٍ تحميل الإشعارات...</p></div>
     </div>
 
     <!-- 1. مفتاح الربط الخارجي -->
@@ -184,6 +194,9 @@
     const settingsRef = firestore.collection("sanaNet").doc("settings");
     let signedInUser = null;
     let cloudSaveTimer = null;
+    let notificationsUnsubscribe = null;
+    let latestNotificationId = null;
+    const notificationsRef = firestore.collection("sanaNet").doc("notifications").collection("items");
 
     const ADMIN_UID = "0pBbrIWNTSNLk0MpWSbJilYVJKD2";
     const authScreen = document.getElementById("firebase-auth-screen");
@@ -244,6 +257,7 @@
         }
 
         authError.textContent = "";
+        startNotifications();
         authScreen.style.display = "none";
         app.style.display = "block";
         session.innerHTML = `تم التحقق من حساب المدير — <button class="btn btn-danger" onclick="firebaseSignOut()">تسجيل الخروج</button>`;
@@ -288,7 +302,54 @@
         }
         return out;
     }
-    async function firebaseSignOut() { await firebaseAuth.signOut(); }
+    function startNotifications() {
+        if (notificationsUnsubscribe) notificationsUnsubscribe();
+        notificationsUnsubscribe = notificationsRef.orderBy("createdAt", "desc").limit(100).onSnapshot(snapshot => {
+            const items = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            latestNotificationId = items[0]?.id || null;
+            renderNotifications(items);
+        }, error => {
+            document.getElementById("notifications-list").innerHTML =
+                '<p style="color:#fca5a5">تعذر تحميل الإشعارات: ' + escapeHtml(firebaseErrorMessage(error)) + '</p>';
+        });
+    }
+    function renderNotifications(items) {
+        const seenAt = Number(localStorage.getItem("sana_notifications_seen_at")) || 0;
+        const unread = items.filter(item => {
+            const stamp = item.createdAt?.toMillis ? item.createdAt.toMillis() : Date.now();
+            return stamp > seenAt;
+        }).length;
+        const count = document.getElementById("notification-count");
+        if (count) count.textContent = String(unread);
+        const list = document.getElementById("notifications-list");
+        if (!items.length) {
+            list.innerHTML = '<p style="color:#94a3b8;text-align:center;padding:22px">لا توجد إشعارات حتى الآن.</p>';
+            return;
+        }
+        list.innerHTML = items.map(item => {
+            const date = item.createdAt?.toDate ? item.createdAt.toDate().toLocaleString("ar") : "الآن";
+            return '<div style="background:#172033;border:1px solid #334155;border-right:4px solid '+(item.type==="success"?"#10b981":"#0ea5e9")+';border-radius:10px;padding:12px;margin:8px 0">'
+                + '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>'+escapeHtml(item.title || "إشعار")+'</b><small style="color:#94a3b8">'+escapeHtml(date)+'</small></div>'
+                + '<div style="color:#cbd5e1;font-size:13px;margin-top:6px">'+escapeHtml(item.message || "")+'</div>'
+                + (item.details ? '<small style="color:#94a3b8;display:block;margin-top:5px">'+escapeHtml(item.details)+'</small>' : '')
+                + '</div>';
+        }).join("");
+    }
+    async function addAdminNotification(title, message, details = "", type = "info") {
+        if (!signedInUser || signedInUser.uid !== ADMIN_UID) return;
+        await notificationsRef.add({
+            title, message, details, type,
+            createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+            createdBy: signedInUser.uid,
+            source: "admin-panel"
+        });
+    }
+    function markNotificationsSeen() {
+        localStorage.setItem("sana_notifications_seen_at", String(Date.now()));
+        const count = document.getElementById("notification-count");
+        if (count) count.textContent = "0";
+    }
+    async function firebaseSignOut() { if (notificationsUnsubscribe) notificationsUnsubscribe(); await firebaseAuth.signOut(); }
 
     const FEATURE_LABELS = {
         greeting: "الترحيب التلقائي (صباح/مساء)", barcode: "قارئ الباركود بالكاميرا",
@@ -442,6 +503,7 @@
                 updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
                 updatedBy: signedInUser.uid
             }, { merge: true });
+            await addAdminNotification("تم التعديل", "تم حفظ إعدادات شبكة سنا نت ومزامنتها بنجاح.", "لوحة التحكم • إعدادات الشبكة", "success");
             if (showMessage) alert("تم حفظ الإعدادات ومزامنتها مع Firebase Firestore بنجاح.");
             return true;
         } catch (error) {
@@ -469,6 +531,7 @@
                 batch.set(ref, { card, status: "available", createdAt: firebase.firestore.FieldValue.serverTimestamp(), createdBy: signedInUser.uid });
             });
             await batch.commit();
+            await addAdminNotification("تم شحن مخزون الكروت", "تمت إضافة " + cards.length + " كرت إلى الخزينة " + pool + ".", "عدد الكروت: " + cards.length, "success");
             document.getElementById("pool-cards").value = "";
             alert(`تم حفظ ${cards.length} كرت في مخزون Firebase (${pool}).`);
         } catch (error) {
