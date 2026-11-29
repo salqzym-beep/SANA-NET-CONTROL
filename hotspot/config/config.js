@@ -77,7 +77,7 @@
     ],
     "sana-external": {
         "api-base-url": "https://YOUR-SERVER-DOMAIN.com/api",
-        "api-key": "SANA-SECRET-KEY-2026",
+        "api-key": "",
         "test-mode": true,
         "pages": {
             "login": {
