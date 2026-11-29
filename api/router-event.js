@@ -58,7 +58,8 @@ module.exports = async function handler(req, res) {
   const routerId = String(body.routerId || "").trim();
   const cardCode = String(body.cardCode || "").trim();
   const eventType = String(body.eventType || "").trim();
-  const linkedCustomerId = String(body.customerId || "").trim();\n  const packageId = String(body.packageId || "").trim();
+  const linkedCustomerId = String(body.customerId || "").trim();
+  const packageId = String(body.packageId || "").trim();
   if (!/^[a-zA-Z0-9_-]{8,128}$/.test(eventId) ||
       !/^[a-zA-Z0-9_-]{4,128}$/.test(transactionId) ||
       !/^[a-zA-Z0-9_-]{2,80}$/.test(routerId) ||
