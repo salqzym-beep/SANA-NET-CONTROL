@@ -278,7 +278,7 @@
         async claimPiggy(tierId, label) {
             if (!confirm(`استلام كرت الحصالة (${label})؟`)) return;
             const res = await SanaAPI.piggyClaim(tierId);
-            alert("تم صرف كرت الحصالة: " + res.card);
+            alert(res.message || "تم إرسال طلبك إلى لوحة التحكم. سيتم صرف الكرت بعد موافقة الإدارة.");
             openHub();
         },
         async spin() {
