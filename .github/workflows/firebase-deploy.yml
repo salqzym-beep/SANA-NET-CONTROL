@@ -37,6 +37,9 @@ jobs:
           npm install
           npm run lint
 
+      - name: Test Firestore security rules in emulator
+        run: npx --yes firebase-tools emulators:exec --only firestore --project demo-sana-net "cd functions && npm test"
+
       - name: Authenticate to Firebase
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SANA_NET_HOTSOPT }}
