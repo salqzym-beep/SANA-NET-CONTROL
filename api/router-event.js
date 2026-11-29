@@ -97,7 +97,7 @@ module.exports = async function handler(req, res) {
       const settings = settingsSnap.exists ? (settingsSnap.data().settings || {}) : {};
       const loyalty = Array.isArray(settings.loyaltyPackages) ? settings.loyaltyPackages : [];
       const matchedPackage = loyalty.find(item => item && item.id === packageId);
-      const piggyEnabled = settings.features && settings.features.piggyBank === true;
+      const piggyEnabled = settings["test-mode"] === false && settings.features && settings.features.piggyBank === true;
       const piggyAddedMB = piggyEnabled && matchedPackage && Number.isFinite(Number(matchedPackage.piggyAddMB))
         ? Math.max(0, Math.floor(Number(matchedPackage.piggyAddMB))) : 0;
       if (!customerSnap.exists && !isFirstCard) {
