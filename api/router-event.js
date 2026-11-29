@@ -39,6 +39,7 @@ module.exports = async function handler(req, res) {
   const routerId = String(body.routerId || "").trim();
   const cardCode = String(body.cardCode || "").trim();
   const eventType = String(body.eventType || "").trim();
+  const linkedCustomerId = String(body.customerId || "").trim();
   if (!/^[a-zA-Z0-9_-]{8,128}$/.test(eventId) ||
       !/^[a-zA-Z0-9_-]{4,128}$/.test(transactionId) ||
       !/^[a-zA-Z0-9_-]{2,80}$/.test(routerId) ||
@@ -53,10 +54,11 @@ module.exports = async function handler(req, res) {
     const transactionRef = db.collection("sanaNet").doc("routerTransactions").collection("items").doc(hash(routerId + ":" + transactionId));
     const cardHash = hash(cardCode);
     const cardRef = db.collection("sanaNet").doc("customerCards").collection("items").doc(cardHash);
+    const requestedCustomerRef = linkedCustomerId ? db.collection("sanaNet").doc("customers").collection("items").doc(linkedCustomerId) : null;
     const result = await db.runTransaction(async tx => {
-      const [eventSnap, transactionSnap, cardSnap] = await Promise.all([
-        tx.get(eventRef), tx.get(transactionRef), tx.get(cardRef)
-      ]);
+      const reads = [tx.get(eventRef), tx.get(transactionRef), tx.get(cardRef)];
+      if (requestedCustomerRef) reads.push(tx.get(requestedCustomerRef));
+      const [eventSnap, transactionSnap, cardSnap, requestedCustomerSnap] = await Promise.all(reads);
       if (eventSnap.exists || transactionSnap.exists) return { duplicate: true, customerId: cardSnap.exists ? cardSnap.data().customerId : null };
 
       let customerId;
@@ -77,7 +79,7 @@ module.exports = async function handler(req, res) {
         });
       }
 
-      tx.create(cardRef, {
+      tx.set(cardRef, {
         cardHash,
         customerId,
         routerId,
