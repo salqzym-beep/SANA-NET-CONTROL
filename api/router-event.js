@@ -42,7 +42,7 @@ module.exports = async function handler(req, res) {
   const suppliedSignature = String(req.headers["x-sana-signature"] || "");
   const timestampNumber = Number(timestamp);
   const nowSeconds = Math.floor(Date.now() / 1000);
-  if (!/^\\d{10}$/.test(timestamp) || !Number.isFinite(timestampNumber) ||
+  if (!/^\d{10}$/.test(timestamp) || !Number.isFinite(timestampNumber) ||
       Math.abs(nowSeconds - timestampNumber) > 300) {
     return send(res, 401, { ok: false, error: "STALE_ROUTER_EVENT", message: "توقيت طلب الراوتر غير صالح أو انتهت صلاحيته." });
   }
