@@ -65,6 +65,7 @@
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
             <h3 style="color:#22d3ee">🔔 سجل إشعارات وعمليات سنا نت</h3>
             <button class="btn" onclick="markNotificationsSeen()">تحديد الكل كمقروء</button>
+            <button class="btn btn-danger" onclick="deleteAllNotifications()">حذف كل الإشعارات</button>
         </div>
         <p style="color:#94a3b8;font-size:12px;margin-bottom:12px">تظهر هنا التعديلات والعمليات التي تم تسجيلها فعلياً.</p>
         <div id="notifications-list"><p style="color:#94a3b8;text-align:center">جارٍ تحميل الإشعارات...</p></div>
@@ -348,6 +349,22 @@
             console.warn("تعذر تسجيل الإشعار دون التأثير على العملية الأصلية:", error);
         }
     }
+    async function deleteNotification(id) {
+        if (!signedInUser || !confirm("هل تريد حذف هذا الإشعار؟")) return;
+        try { await notificationsRef.doc(id).delete(); }
+        catch (error) { alert("تعذر حذف الإشعار: " + firebaseErrorMessage(error)); }
+    }
+    async function deleteAllNotifications() {
+        if (!signedInUser || !confirm("تأكيد حذف جميع الإشعارات؟ لا يمكن التراجع عن ذلك.")) return;
+        try {
+            const snap = await notificationsRef.limit(400).get();
+            if (snap.empty) return;
+            const batch = firestore.batch();
+            snap.docs.forEach(doc => batch.delete(doc.ref));
+            await batch.commit();
+            alert("تم حذف الإشعارات المعروضة.");
+        } catch (error) { alert("تعذر حذف الإشعارات: " + firebaseErrorMessage(error)); }
+    }
     function markNotificationsSeen() {
         localStorage.setItem("sana_notifications_seen_at", String(Date.now()));
         const count = document.getElementById("notification-count");
@@ -545,6 +562,7 @@
 
     function exportConfigJS() {
         saveLocal();
+        addAdminNotification("تم تجهيز ملف إعدادات سنا نت", "تم إنشاء ملف الإعدادات للتنزيل. لم يتم رفعه إلى الميكروتيك تلقائياً.", "يجب استيراد الملف أو تطبيق الإعدادات على الراوتر ثم التحقق من نتيجة التنفيذ.", "info");
         const blob = new Blob(["window.SANA_EXT_DEFAULT = " + JSON.stringify(state, null, 4) + ";\n"], { type: "application/javascript" });
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
