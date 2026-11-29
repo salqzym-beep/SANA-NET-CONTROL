@@ -175,6 +175,63 @@ module.exports = async function handler(req, res) {
       }
       const routerId = "SANA-NET";
       const routerRef = db.collection("sanaNet").doc("routers").collection("devices").doc(routerId);
+
+      // RouterOS 6 friendly plain-text protocol: no JSON response parser required on the router.
+      if (req.method === "POST" && path === "/router/agent/ros/heartbeat") {
+        const body = req.body || {};
+        await routerRef.set({
+          online: true,
+          lastSeenAt: FieldValue.serverTimestamp(),
+          version: String(body.version || "RouterOS 6").slice(0, 40),
+          identity: String(body.identity || routerId).slice(0, 80),
+          resource: {
+            uptime: String(body.uptime || "").slice(0, 80),
+            cpuLoad: Number.isFinite(Number(body.cpuLoad)) ? Number(body.cpuLoad) : null,
+            freeMemory: Number.isFinite(Number(body.freeMemory)) ? Number(body.freeMemory) : null
+          }
+        }, { merge: true });
+        res.setHeader("Content-Type", "text/plain; charset=utf-8");
+        return res.status(200).send("OK");
+      }
+      if (req.method === "GET" && path === "/router/agent/ros/next") {
+        const commandsRef = db.collection("sanaNet").doc("routerCommands").collection(routerId);
+        const snap = await commandsRef.where("status", "==", "queued").orderBy("createdAt", "asc").limit(1).get();
+        let claimed = null;
+        if (!snap.empty) {
+          const doc = snap.docs[0];
+          claimed = await db.runTransaction(async tx => {
+            const fresh = await tx.get(doc.ref);
+            if (!fresh.exists || fresh.data().status !== "queued") return null;
+            tx.update(doc.ref, { status: "claimed", claimedAt: FieldValue.serverTimestamp(), attempts: FieldValue.increment(1) });
+            const p = fresh.data().payload || {};
+            return [doc.id, fresh.data().action, p.username || "", p.password || "", p.profile || "", p.server || "", p.comment || ""]
+              .map(value => String(value).replace(/[|\\r\\n]/g, " ")).join("|");
+          });
+        }
+        res.setHeader("Content-Type", "text/plain; charset=utf-8");
+        return res.status(200).send(claimed || "NONE");
+      }
+      if (req.method === "POST" && path === "/router/agent/ros/result") {
+        const body = req.body || {};
+        const commandId = String(body.commandId || "");
+        if (!/^[a-zA-Z0-9_-]{8,120}$/.test(commandId)) {
+          res.setHeader("Content-Type", "text/plain; charset=utf-8");
+          return res.status(400).send("INVALID_COMMAND_ID");
+        }
+        const commandRef = db.collection("sanaNet").doc("routerCommands").collection(routerId).doc(commandId);
+        const updated = await db.runTransaction(async tx => {
+          const current = await tx.get(commandRef);
+          if (!current.exists || current.data().status !== "claimed") return false;
+          tx.update(commandRef, {
+            status: body.ok === true ? "completed" : "failed",
+            result: String(body.result || "").slice(0, 2000),
+            completedAt: FieldValue.serverTimestamp()
+          });
+          return true;
+        });
+        res.setHeader("Content-Type", "text/plain; charset=utf-8");
+        return res.status(updated ? 200 : 409).send(updated ? "OK" : "COMMAND_NOT_CLAIMED");
+      }
       if (req.method === "POST" && path === "/router/agent/heartbeat") {
         const body = req.body || {};
         const safe = {
