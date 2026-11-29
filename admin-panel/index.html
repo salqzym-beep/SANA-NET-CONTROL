@@ -58,6 +58,7 @@
         <button class="tab-btn" onclick="showTab('tab-loyalty', this)">🎁 باقات الكرت المجاني</button>
         <button class="tab-btn" onclick="showTab('tab-pools', this)">📦 شحن مخزون الكروت</button>
         <button class="tab-btn" onclick="showTab('tab-wheel', this)">🎡 عجلة الحظ</button>
+        <button class="tab-btn" onclick="showTab(&quot;tab-piggy-requests&quot;, this)">🪙 طلبات استلام الحصالة <span id="piggy-request-count" style="background:#ef4444;color:white;border-radius:20px;padding:2px 7px;font-size:11px">0</span></button>
         <button class="tab-btn" onclick="showTab('tab-notifications', this)" id="notifications-tab">🔔 الإشعارات <span id="notification-count" style="background:#ef4444;color:white;border-radius:20px;padding:2px 7px;font-size:11px">0</span></button>
     </div>
 
@@ -71,6 +72,7 @@
         <div id="notifications-list"><p style="color:#94a3b8;text-align:center">جارٍ تحميل الإشعارات...</p></div>
     </div>
 
+    <div id="tab-piggy-requests" class="panel"><h3 style="color:#22d3ee">🪙 طلبات استلام رصيد الحصالة</h3><p style="color:#94a3b8;font-size:12px;margin:10px 0">لا يُخصم الرصيد ولا يُصرف الكرت إلا بعد موافقتك. الرفض لا يغيّر رصيد العميل.</p><div id="piggy-requests-list">جارٍ تحميل الطلبات...</div></div>
     <!-- 1. مفتاح الربط الخارجي -->
     <div id="tab-api" class="panel active">
         <h3 style="margin-bottom:12px;color:#22d3ee;">🔑 إعدادات الربط الخارجي (تُطبق تلقائياً على الأدمن، الدخول، الحالة، والخروج)</h3>
@@ -198,6 +200,7 @@
     let cloudSaveTimer = null;
     let notificationsUnsubscribe = null;
     let latestNotificationId = null;
+    let piggyRequestsUnsubscribe = null;
     const notificationsRef = firestore.collection("sanaNet").doc("notifications").collection("items");
 
     const ADMIN_UID = "0pBbrIWNTSNLk0MpWSbJilYVJKD2";
@@ -260,6 +263,7 @@
 
         authError.textContent = "";
         startNotifications();
+        startPiggyRequests();
         authScreen.style.display = "none";
         app.style.display = "block";
         session.innerHTML = `تم التحقق من حساب المدير — <button class="btn btn-danger" onclick="firebaseSignOut()">تسجيل الخروج</button>`;
@@ -315,6 +319,53 @@
                 '<p style="color:#fca5a5">تعذر تحميل الإشعارات: ' + escapeHtml(firebaseErrorMessage(error)) + '</p>';
         });
     }
+    const piggyRequestsRef = firestore.collection("sanaNet").doc("customerClaims").collection("items");
+    function startPiggyRequests() {
+      if (piggyRequestsUnsubscribe) piggyRequestsUnsubscribe();
+      piggyRequestsUnsubscribe = piggyRequestsRef.onSnapshot(snap => renderPiggyRequests(snap.docs.map(d => ({id:d.id,...d.data()}))), err => { document.getElementById("piggy-requests-list").textContent = firebaseErrorMessage(err); });
+    }
+    async function loadPiggyRequests() { const snap = await piggyRequestsRef.get(); renderPiggyRequests(snap.docs.map(d => ({id:d.id,...d.data()}))); }
+    function renderPiggyRequests(items) {
+      const pending = items.filter(x => x.status === "pending").sort((a,b) => ((b.createdAt && b.createdAt.toMillis ? b.createdAt.toMillis() : 0) - (a.createdAt && a.createdAt.toMillis ? a.createdAt.toMillis() : 0)));
+      const count = document.getElementById("piggy-request-count"); if (count) count.textContent = String(pending.length);
+      const box = document.getElementById("piggy-requests-list"); if (!box) return;
+      if (!pending.length) { box.innerHTML = "<p style=\"color:#94a3b8;text-align:center;padding:20px\">لا توجد طلبات معلّقة حالياً.</p>"; return; }
+      box.innerHTML = pending.map(x => {
+        const date = x.createdAt && x.createdAt.toDate ? x.createdAt.toDate().toLocaleString("ar") : "وقت غير محدد";
+        return "<div style=\"background:#172033;border:1px solid #334155;border-right:4px solid #f59e0b;border-radius:10px;padding:14px;margin:9px 0\"><b>طلب باقة: "+escapeHtml(x.tierId||"")+"</b><div style=\"font-size:12px;color:#cbd5e1;margin:7px 0\">حساب العميل: "+escapeHtml(x.customerId||"")+"<br>الرصيد المطلوب: "+escapeHtml(String(x.requiredMB||0))+" MB<br>"+escapeHtml(date)+"</div><button class=\"btn btn-success\" onclick=\"approvePiggyRequest(\'"+escapeHtml(x.id)+"\')\">موافقة وصرف كرت</button> <button class=\"btn btn-danger\" onclick=\"rejectPiggyRequest(\'"+escapeHtml(x.id)+"\')\">رفض الطلب</button></div>";
+      }).join("");
+    }
+    async function approvePiggyRequest(id) {
+      if (!signedInUser || signedInUser.uid !== ADMIN_UID) return alert("غير مصرح.");
+      if (!confirm("تأكيد الموافقة؟ سيتم خصم الرصيد وصرف كرت من المخزون.")) return;
+      const requestRef = piggyRequestsRef.doc(id);
+      try {
+        const result = await firestore.runTransaction(async tx => {
+          const rs = await tx.get(requestRef); if (!rs.exists || rs.data().status !== "pending") throw new Error("الطلب غير موجود أو تمت معالجته.");
+          const req = rs.data();
+          const customerRef = firestore.collection("sanaNet").doc("customers").collection("items").doc(req.customerId);
+          const poolRef = firestore.collection("sanaNet").doc("pools").collection(req.tierId);
+          const pair = await Promise.all([tx.get(customerRef),tx.get(poolRef.where("status","==","available").limit(1))]);
+          const cs=pair[0], stock=pair[1]; if (!cs.exists || cs.data().status !== "active") throw new Error("حساب العميل غير نشط.");
+          const balance=Math.max(0,Number(cs.data().piggyMB)||0), need=Math.floor(Number(req.requiredMB)||0);
+          if (need<=0 || balance<need) throw new Error("رصيد الحصالة غير كافٍ."); if (stock.empty) throw new Error("لا يوجد كرت متاح في مخزون هذه الباقة.");
+          const card=stock.docs[0].data().card; if (typeof card!=="string" || !card) throw new Error("بيانات الكرت غير سليمة.");
+          tx.update(customerRef,{piggyMB:balance-need,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+          tx.update(stock.docs[0].ref,{status:"issued",issuedTo:req.customerId,issuedAt:firebase.firestore.FieldValue.serverTimestamp(),issuedBy:"admin-piggy-approval",claimRequestId:id});
+          tx.update(requestRef,{status:"approved",card:card,approvedBy:signedInUser.uid,approvedAt:firebase.firestore.FieldValue.serverTimestamp(),balanceAfterMB:balance-need});
+          tx.create(firestore.collection("sanaNet").doc("customerLedger").collection("items").doc("piggy_approval_"+id),{customerId:req.customerId,type:"piggy_claim",deltaMB:-need,balanceAfterMB:balance-need,tierId:req.tierId,requestId:req.requestId||id,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+          tx.create(notificationsRef.doc("piggy_approved_"+id),{title:"تمت الموافقة على طلب الحصالة",message:"تم اعتماد الطلب وصرف كرت من المخزون.",details:req.tierId,type:"success",customerId:req.customerId,card:card,createdAt:firebase.firestore.FieldValue.serverTimestamp(),source:"admin-panel"});
+          return {card:card,balanceAfterMB:balance-need};
+        });
+        alert("تمت الموافقة وصرف الكرت. الرصيد المتبقي: "+result.balanceAfterMB+" MB\nالكرت: "+result.card);
+      } catch(e) { alert("تعذر اعتماد الطلب: "+(e.message||firebaseErrorMessage(e))); }
+    }
+    async function rejectPiggyRequest(id) {
+      if (!signedInUser || signedInUser.uid !== ADMIN_UID) return alert("غير مصرح."); if (!confirm("رفض الطلب دون خصم الرصيد؟")) return;
+      const ref=piggyRequestsRef.doc(id);
+      try { await firestore.runTransaction(async tx=>{ const snap=await tx.get(ref); if(!snap.exists||snap.data().status!=="pending") throw new Error("الطلب غير موجود أو تمت معالجته."); tx.update(ref,{status:"rejected",rejectedBy:signedInUser.uid,rejectedAt:firebase.firestore.FieldValue.serverTimestamp()}); }); alert("تم رفض الطلب دون خصم رصيد الحصالة."); } catch(e) { alert("تعذر رفض الطلب: "+(e.message||firebaseErrorMessage(e))); }
+    }
+    window.approvePiggyRequest=approvePiggyRequest; window.rejectPiggyRequest=rejectPiggyRequest; window.loadPiggyRequests=loadPiggyRequests;
     function renderNotifications(items) {
         const seenAt = Number(localStorage.getItem("sana_notifications_seen_at")) || 0;
         const unread = items.filter(item => {
@@ -414,6 +465,7 @@
         document.getElementById(id).classList.add("active");
         btn.classList.add("active");
         if (id === "tab-pools") renderPoolOptions();
+        if (id === "tab-piggy-requests") loadPiggyRequests();
     }
 
     function renderAll() {
