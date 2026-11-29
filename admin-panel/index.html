@@ -185,17 +185,18 @@
     let signedInUser = null;
     let cloudSaveTimer = null;
 
+    const ADMIN_UID = "0pBbrIWNTSNLk0MpWSbJilYVJKD2";
     const authScreen = document.getElementById("firebase-auth-screen");
     const loginForm = document.getElementById("firebase-login-form");
     const authError = document.getElementById("firebase-auth-error");
+    const loginButton = document.getElementById("firebase-login-btn");
+
     loginForm.addEventListener("submit", async (event) => {
         event.preventDefault();
         authError.textContent = "";
-        const btn = document.getElementById("firebase-login-btn");
-        btn.disabled = true; btn.textContent = "جارٍ تسجيل الدخول...";
+        loginButton.disabled = true;
+        loginButton.textContent = "جارٍ تسجيل الدخول...";
         try {
-            // Fixed Firebase administrator identity; the login screen asks for password only.
-            // This email is not a secret and is never displayed in the interface.
             await firebaseAuth.signInWithEmailAndPassword(
                 "salqzym@gmail.com",
                 document.getElementById("firebase-password").value
@@ -203,7 +204,8 @@
         } catch (error) {
             authError.textContent = firebaseErrorMessage(error);
         } finally {
-            btn.disabled = false; btn.textContent = "تسجيل الدخول";
+            loginButton.disabled = false;
+            loginButton.textContent = "تسجيل الدخول";
         }
     });
 
@@ -214,22 +216,39 @@
             "auth/wrong-password": "كلمة المرور غير صحيحة.",
             "auth/too-many-requests": "محاولات كثيرة. انتظر قليلاً ثم حاول مجدداً.",
             "auth/network-request-failed": "تعذر الاتصال بالإنترنت أو بخدمة Firebase.",
-            "permission-denied": "تم تسجيل الدخول، لكن قواعد Firestore لا تسمح لهذا الحساب. راجع ملف firestore.rules وأضف UID الأدمن."
+            "permission-denied": "تم تسجيل الدخول، لكن Firestore رفض الوصول. تحقق من UID المدير وقواعد الأمان.",
+            "firestore/permission-denied": "تم تسجيل الدخول، لكن Firestore رفض الوصول. تحقق من UID المدير وقواعد الأمان."
         };
-        return messages[error.code] || (error.message || "تعذر إكمال العملية.");
+        return messages[error.code] || error.message || "تعذر إكمال العملية.";
     }
 
     firebaseAuth.onAuthStateChanged(async (user) => {
         signedInUser = user || null;
+        const app = document.getElementById("admin-app");
+        const session = document.getElementById("firebase-session");
+
         if (!user) {
             authScreen.style.display = "flex";
-            document.getElementById("admin-app").style.display = "none";
-            document.getElementById("firebase-session").textContent = "Firebase: غير مسجل الدخول";
+            app.style.display = "none";
+            session.textContent = "Firebase: غير مسجل الدخول";
             return;
         }
+
+        // Only the configured administrator UID may open this panel.
+        if (user.uid !== ADMIN_UID) {
+            authScreen.style.display = "flex";
+            app.style.display = "none";
+            authError.textContent = "هذا الحساب ليس حساب مدير سنا نت المعتمد. تم رفض الدخول.";
+            await firebaseAuth.signOut();
+            return;
+        }
+
+        authError.textContent = "";
         authScreen.style.display = "none";
-        document.getElementById("admin-app").style.display = "block";
-        document.getElementById("firebase-session").innerHTML = `متصل بحساب: ${escapeHtml(user.email || "مدير")} — <button class="btn btn-danger" onclick="firebaseSignOut()">تسجيل الخروج</button>`;
+        app.style.display = "block";
+        session.innerHTML = `تم التحقق من حساب المدير — <button class="btn btn-danger" onclick="firebaseSignOut()">تسجيل الخروج</button>`;
+        session.style.color = "#94a3b8";
+
         try {
             const snapshot = await settingsRef.get();
             if (snapshot.exists) {
@@ -240,14 +259,17 @@
                     renderAll();
                 }
             } else {
-                await settingsRef.set({ settings: state, updatedAt: firebase.firestore.FieldValue.serverTimestamp(), updatedBy: user.uid });
+                await settingsRef.set({
+                    settings: state,
+                    updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+                    updatedBy: user.uid
+                });
             }
-            document.getElementById("firebase-session").style.color = "#34d399";
-            document.getElementById("firebase-session").insertAdjacentText("beforeend", " — تمت مزامنة الإعدادات");
+            session.style.color = "#34d399";
+            session.insertAdjacentText("beforeend", " — تمت مزامنة الإعدادات");
         } catch (error) {
-            document.getElementById("firebase-session").style.color = "#fca5a5";
-            authError.textContent = firebaseErrorMessage(error);
-            document.getElementById("firebase-session").insertAdjacentText("beforeend", " — تعذرت قراءة Firestore");
+            session.style.color = "#fca5a5";
+            session.insertAdjacentText("beforeend", " — فشلت مزامنة Firestore: " + firebaseErrorMessage(error));
         }
     });
 
