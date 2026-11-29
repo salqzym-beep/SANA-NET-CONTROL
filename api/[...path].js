@@ -1,7 +1,7 @@
 const { initializeApp, cert, getApps } = require("firebase-admin/app");
 const { getAuth } = require("firebase-admin/auth");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
-const { createHash } = require("node:crypto");
+const { createHash, randomBytes, timingSafeEqual } = require("node:crypto");
 
 const ADMIN_UID = "0pBbrIWNTSNLk0MpWSbJilYVJKD";
 
@@ -26,6 +26,10 @@ function getAdminApp() {
 
 function reply(res, status, body) {
   return res.status(status).json(body);
+}
+
+function validRouterId(value) {
+  return typeof value === "string" && /^[a-zA-Z0-9_-]{3,64}$/.test(value);
 }
 
 function validPoolId(value) {
@@ -54,7 +58,7 @@ module.exports = async function handler(req, res) {
       service: "SANA NET Vercel API",
       status: "ready",
       database: "firebase-admin",
-      routerIntegration: "not-configured"
+      routerIntegration: "outbound-agent-heartbeat"
     });
   }
 
@@ -65,7 +69,25 @@ module.exports = async function handler(req, res) {
 
   try {
     const app = getAdminApp();
+    const db = getFirestore(app);
     const authHeader = req.headers.authorization || "";
+
+    if (req.method === "POST" && path === "/router-agent/heartbeat") {
+      const routerTokenMatch = authHeader.match(/^Bearer\\s+(.+)$/i);
+      const body = req.body || {};
+      const routerId = String(body.routerId || "");
+      if (!routerTokenMatch || !validRouterId(routerId)) return reply(res, 401, { ok: false, error: "ROUTER_AUTH_REQUIRED" });
+      const routerRef = db.collection("sanaNet").doc("routers").collection("items").doc(routerId);
+      const routerSnap = await routerRef.get();
+      if (!routerSnap.exists || routerSnap.data().status === "disabled") return reply(res, 401, { ok: false, error: "ROUTER_NOT_REGISTERED" });
+      const expectedHash = Buffer.from(String(routerSnap.data().tokenHash || ""), "hex");
+      const suppliedHash = Buffer.from(createHash("sha256").update(routerTokenMatch[1]).digest("hex"), "hex");
+      if (expectedHash.length !== suppliedHash.length || !timingSafeEqual(expectedHash, suppliedHash)) return reply(res, 401, { ok: false, error: "INVALID_ROUTER_TOKEN" });
+      await routerRef.update({ lastSeenAt: FieldValue.serverTimestamp(), lastVersion: String(body.version || "").slice(0, 40), lastHeartbeatAt: FieldValue.serverTimestamp(), connectionStatus: "online" });
+      return reply(res, 200, { ok: true, routerId, connected: true, command: null });
+    }
+
+    const tokenMatch = authHeader.match(/^Bearer\\s+(.+)$/i);
     const tokenMatch = authHeader.match(/^Bearer\s+(.+)$/i);
     if (!tokenMatch) {
       return reply(res, 401, { ok: false, error: "AUTH_REQUIRED", message: "سجّل دخول المدير أولاً." });
