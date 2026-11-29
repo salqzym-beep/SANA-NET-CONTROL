@@ -87,8 +87,11 @@ module.exports = async function handler(req, res) {
       const pools = await db.collection("sanaNet").doc("pools").listCollections();
       const result = {};
       for (const pool of pools) {
-        const snap = await pool.where("status", "==", "available").count().get();
-        result[pool.id] = snap.data().count;
+        const totalSnap = await pool.count().get();
+        const availableSnap = await pool.where("status", "==", "available").count().get();
+        const total = totalSnap.data().count;
+        const available = availableSnap.data().count;
+        result[pool.id] = { total, available, unavailable: Math.max(0, total - available) };
       }
       return reply(res, 200, { ok: true, pools: result });
     }
