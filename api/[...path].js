@@ -70,7 +70,7 @@ module.exports = async function handler(req, res) {
     let decoded = null;
     if (!isRouterAgent) {
       const authHeader = req.headers.authorization || "";
-      const tokenMatch = authHeader.match(/^Bearer\\s+(.+)$/i);
+      const tokenMatch = authHeader.match(/^Bearer\s+(.+)$/i);
       if (!tokenMatch) {
         return reply(res, 401, { ok: false, error: "AUTH_REQUIRED", message: "سجّل دخول المدير أولاً." });
       }
