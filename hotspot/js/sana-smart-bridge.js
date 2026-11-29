@@ -5,7 +5,7 @@
  */
 (function () {
     const DEFAULT_EXT = {
-        "api-base-url": "https://YOUR-SERVER-DOMAIN.com/api",
+        "api-base-url": "/api",
         "api-key": "",
         "test-mode": true,
         "pages": {
@@ -104,70 +104,8 @@
         setSpeed: (speedId, limit) => SanaAPI.request("/mikrotik/speed", { speedId, limit }),
         toggleUpdates: (block) => SanaAPI.request("/mikrotik/updates-block", { block }),
 
-        async mock(endpoint, payload) {
-            await new Promise(r => setTimeout(r, 200));
-            const getCards = () => { try { return JSON.parse(localStorage.getItem("sana_wallet_cards") || "[]"); } catch { return []; } };
-            const setCards = (c) => localStorage.setItem("sana_wallet_cards", JSON.stringify(c));
-
-            if (endpoint === "/user/dashboard") {
-                const tiers = (EXT.piggyTiers || []).sort((a, b) => a.mb - b.mb);
-                const pkgs = EXT.loyaltyPackages || [];
-                return {
-                    walletCards: getCards(),
-                    piggyBank: { currentMB: 0, tiers },
-                    loyalty: pkgs.map(p => ({ id: p.id, name: p.name, current: 0, target: p.targetCount })),
-                    wheel: { eligible: false, spunForCurrentCard: false },
-                    currentSpeed: localStorage.getItem("sana_mock_speed") || "max",
-                    updatesBlocked: localStorage.getItem("sana_mock_upd") === "true"
-                };
-            }
-            if (endpoint === "/wallet/save") {
-                const cards = getCards();
-                const max = EXT.maxWalletCards || 2;
-                if (cards.length >= max) return { success: false, message: `المحفظة ممتلئة (الحد الأقصى ${max} كروت)` };
-                if (cards.includes(payload.cardCode)) return { success: false, message: "هذا الكرت محفوظ مسبقاً" };
-                cards.push(payload.cardCode);
-                setCards(cards);
-                return { success: true, message: "تم حفظ الكرت في المحفظة بنجاح" };
-            }
-            if (endpoint === "/wallet/claim") {
-                const cards = getCards();
-                const card = cards.splice(payload.index || 0, 1)[0];
-                setCards(cards);
-                return { success: !!card, cardCode: card || "" };
-            }
-            if (endpoint === "/wallet/remove") {
-                const cards = getCards();
-                cards.splice(payload.index, 1);
-                setCards(cards);
-                return { success: true };
-            }
-            if (endpoint === "/piggy-bank/claim") {
-                return { success: true, cardCode: `PIGGY-${payload.tierId.toUpperCase()}-8841` };
-            }
-            if (endpoint === "/wheel/spin") {
-                const win = Math.random() > 0.4;
-                return win ? { win: true, prizeLabel: "كرت 500 ميجا", cardCode: "WIN-500M-4421" } : { win: false, prizeLabel: "حظ أوفر المرة القادمة" };
-            }
-            if (endpoint === "/mikrotik/speed") {
-                localStorage.setItem("sana_mock_speed", payload.speedId);
-                return { success: true };
-            }
-            if (endpoint === "/mikrotik/updates-block") {
-                localStorage.setItem("sana_mock_upd", String(payload.block));
-                return { success: true, blocked: payload.block };
-            }
-        }
     };
 
-    const getPhone = () => {
-        let p = localStorage.getItem("sana_user_phone");
-        if (!p) {
-            p = prompt("أدخل رقم جوالك لحفظ رصيد الحصالة والمحفظة والولاء:");
-            if (p) localStorage.setItem("sana_user_phone", p.trim());
-        }
-        return p || "";
-    };
 
     function injectBridgeUI() {
         const style = document.createElement("style");
