@@ -1,4 +1,4 @@
-name: Deploy SANA NET Backend and Firestore Rules
+name: Validate SANA NET Backend (manual Firebase deployment)
 
 on:
   push:
@@ -41,6 +41,7 @@ jobs:
         run: npx --yes firebase-tools emulators:exec --only firestore --project demo-sana-net "cd functions && npm test"
 
       - name: Authenticate to Firebase
+        if: github.event_name == 'workflow_dispatch'
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SANA_NET_HOTSOPT }}
         run: |
@@ -52,8 +53,10 @@ jobs:
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-service-account.json" >> "$GITHUB_ENV"
 
       - name: Verify Firebase service account identity
+        if: github.event_name == 'workflow_dispatch'
         run: |
           node -e 'const fs = require("fs"); const p = process.env.GOOGLE_APPLICATION_CREDENTIALS; const c = JSON.parse(fs.readFileSync(p, "utf8")); if (!c.client_email) process.exit(1); console.log("Firebase deploy identity verified:", c.client_email);'
 
       - name: Deploy Cloud Functions and Firestore rules
+        if: github.event_name == 'workflow_dispatch'
         run: npx --yes firebase-tools deploy --project sana-net-hotsopt --only functions,firestore:rules --non-interactive
