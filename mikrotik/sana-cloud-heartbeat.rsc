@@ -5,7 +5,7 @@
 :local routerToken "PASTE_ONE_TIME_ROUTER_TOKEN_HERE";
 
 :local routerVersion [/system resource get version];
-:local payload ("{\\"routerId\\":\\"".$routerId."\\",\\"version\\":\\"".$routerVersion."\\"}");
+:local payload ("{\"routerId\":\"".$routerId."\",\"version\":\"".$routerVersion."\"}");
 
 :do {
   :local response [/tool fetch url=$apiUrl http-method=post http-header-field=("Content-Type:application/json,Authorization:Bearer ".$routerToken) http-data=$payload output=user as-value check-certificate=yes];
