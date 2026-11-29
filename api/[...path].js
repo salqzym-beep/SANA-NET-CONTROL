@@ -73,7 +73,7 @@ module.exports = async function handler(req, res) {
     const authHeader = req.headers.authorization || "";
 
     if (req.method === "POST" && path === "/router-agent/heartbeat") {
-      const routerTokenMatch = authHeader.match(/^Bearer\\s+(.+)$/i);
+      const routerTokenMatch = authHeader.match(/^Bearer\s+(.+)$/i);
       const body = req.body || {};
       const routerId = String(body.routerId || "");
       if (!routerTokenMatch || !validRouterId(routerId)) return reply(res, 401, { ok: false, error: "ROUTER_AUTH_REQUIRED" });
