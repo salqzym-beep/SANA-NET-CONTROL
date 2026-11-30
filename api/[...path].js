@@ -119,8 +119,8 @@ module.exports = async function handler(req, res) {
         '# SANA NET - RouterOS 6.49+ outbound cloud link',
         '/system script remove [find name="sana-net-cloud-link"]',
         '/system scheduler remove [find name="sana-net-cloud-link"]',
-        '/system script add name="sana-net-cloud-link" policy=read,test source="/tool fetch url=\\\"' + endpoint + '\\\" http-method=get http-header-field=\\\"X-Router-Token:' + secret + '\\\" keep-result=no"',
-        '/system scheduler add name="sana-net-cloud-link" start-time=startup interval=30s on-event="/system script run sana-net-cloud-link" policy=read,test',
+        '/system script add name="sana-net-cloud-link" policy=read,ftp,test source="/tool fetch url=\\\"' + endpoint + '\\\" http-method=get http-header-field=\\\"X-Router-Token:' + secret + '\\\" keep-result=no"',
+        '/system scheduler add name="sana-net-cloud-link" start-time=startup interval=30s on-event="/system script run sana-net-cloud-link" policy=read,write,policy,ftp,test',
         '/system script run sana-net-cloud-link'
       ].join("\r\n");
       res.setHeader("Content-Type", "text/plain; charset=utf-8");
