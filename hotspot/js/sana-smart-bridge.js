@@ -223,6 +223,19 @@
                 </div>`;
             }
 
+            const piggyRequests = Array.isArray(data.piggyRequests) ? data.piggyRequests : [];
+            if (f.piggyBank && piggyRequests.length) {
+                const safeText = value => String(value || "").replace(/[&<>\"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'\"':"&quot;","'":"&#39;"}[ch]));
+                html += `<div class="sana-box"><h4>📋 طلبات الحصالة</h4>
+                    ${piggyRequests.map(r => {
+                        const status = r.status === "approved" ? "تمت الموافقة وصرف الكرت" : r.status === "rejected" ? "تم رفض الطلب" : "طلبك قيد مراجعة الإدارة";
+                        return `<div style="padding:8px 0;border-bottom:1px solid #334155;font-size:12px;"><div>${safeText(r.tierId)} — ${status}</div>
+                            ${r.status === "approved" && r.cardCode ? `<div style="margin-top:5px">الكرت المصروف: <code>${safeText(r.cardCode)}</code></div>` : ""}
+                        </div>`;
+                    }).join("")}
+                </div>`;
+            }
+
             if (f.loyalty && data.loyalty && data.loyalty.length) {
                 html += `<div class="sana-box">
                     <h4>🎁 الكرت المجاني (الولاء)</h4>
@@ -277,9 +290,13 @@
         },
         async claimPiggy(tierId, label) {
             if (!confirm(`استلام كرت الحصالة (${label})؟`)) return;
-            const res = await SanaAPI.piggyClaim(tierId);
-            alert(res.message || "تم إرسال طلبك إلى لوحة التحكم. سيتم صرف الكرت بعد موافقة الإدارة.");
-            openHub();
+            try {
+                const res = await SanaAPI.piggyClaim(tierId);
+                alert(res.message || "تم إرسال طلبك إلى لوحة التحكم. سيتم صرف الكرت بعد موافقة الإدارة.");
+                await openHub();
+            } catch (error) {
+                alert(error.message || "تعذر إرسال طلب الحصالة. حاول مرة أخرى.");
+            }
         },
         async spin() {
             const btn = document.getElementById("sb-spin-btn");
