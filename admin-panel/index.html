@@ -215,10 +215,27 @@
         loginButton.disabled = true;
         loginButton.textContent = "جارٍ تسجيل الدخول...";
         try {
-            await firebaseAuth.signInWithEmailAndPassword(
+            const credential = await firebaseAuth.signInWithEmailAndPassword(
                 "salqzym@gmail.com",
                 document.getElementById("firebase-password").value
             );
+            // Do not rely only on onAuthStateChanged to reveal the panel:
+            // complete the verified login transition from the successful sign-in result too.
+            const user = credential && credential.user ? credential.user : firebaseAuth.currentUser;
+            if (!user) {
+                throw new Error("تم تسجيل الطلب دون استلام حساب من Firebase. أعد المحاولة.");
+            }
+            if (user.uid !== ADMIN_UID) {
+                authError.textContent = "هذا الحساب ليس حساب مدير سنا نت المعتمد. تم رفض الدخول.";
+                await firebaseAuth.signOut();
+                return;
+            }
+            signedInUser = user;
+            authScreen.style.display = "none";
+            document.getElementById("admin-app").style.display = "block";
+            const session = document.getElementById("firebase-session");
+            session.innerHTML = `تم التحقق من حساب المدير — <button class="btn btn-danger" onclick="firebaseSignOut()">تسجيل الخروج</button>`;
+            session.style.color = "#94a3b8";
         } catch (error) {
             authError.textContent = firebaseErrorMessage(error);
         } finally {
