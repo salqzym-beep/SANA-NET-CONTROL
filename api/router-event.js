@@ -105,24 +105,78 @@ module.exports = async function handler(req, res) {
         throw new Error("CUSTOMER_IDENTITY_NOT_FOUND");
       }
       const currentPiggyMB = customerSnap.exists ? Math.max(0, Number(customerSnap.data().piggyMB) || 0) : 0;
+      const currentCustomerData = customerSnap.exists ? customerSnap.data() : {};
+      const progress = currentCustomerData.loyaltyProgress && typeof currentCustomerData.loyaltyProgress === "object"
+        ? { ...currentCustomerData.loyaltyProgress } : {};
+      const loyaltyEnabled = settings["test-mode"] === false && settings.features && settings.features.loyalty === true;
+      let loyaltyReward = null;
+      if (loyaltyEnabled && matchedPackage && Number.isFinite(Number(matchedPackage.targetCount)) && Number(matchedPackage.targetCount) > 0) {
+        const current = Math.max(0, Number(progress[packageId] && progress[packageId].current) || 0);
+        const target = Math.max(1, Math.floor(Number(matchedPackage.targetCount)));
+        const next = current + 1;
+        if (next >= target) {
+          const rewardPool = db.collection("sanaNet").doc("pools").collection("loyalty_" + packageId);
+          const rewardSnap = await tx.get(rewardPool.where("status", "==", "available").limit(1));
+          if (!rewardSnap.empty) {
+            const rewardDoc = rewardSnap.docs[0];
+            const rewardCard = rewardDoc.data().card;
+            if (typeof rewardCard === "string" && rewardCard.trim()) {
+              loyaltyReward = { ref: rewardDoc.ref, card: rewardCard };
+              progress[packageId] = { current: 0, rewards: Math.max(0, Number(progress[packageId] && progress[packageId].rewards) || 0) + 1 };
+            } else {
+              progress[packageId] = { current: target, rewards: Math.max(0, Number(progress[packageId] && progress[packageId].rewards) || 0) };
+            }
+          } else {
+            progress[packageId] = { current: target, rewards: Math.max(0, Number(progress[packageId] && progress[packageId].rewards) || 0) };
+          }
+        } else {
+          progress[packageId] = { current: next, rewards: Math.max(0, Number(progress[packageId] && progress[packageId].rewards) || 0) };
+        }
+      }
 
+      const customerUpdate = {
+        latestCardHash: cardHash,
+        latestPackageId: packageId || null,
+        lastChargeAt: FieldValue.serverTimestamp(),
+        loyaltyProgress: progress,
+        updatedAt: FieldValue.serverTimestamp()
+      };
       if (isFirstCard) {
         tx.create(customerRef, {
           customerId,
           firstCardHash: cardHash,
           identityType: "first_charged_card",
           piggyMB: piggyAddedMB,
+          ...customerUpdate,
           createdAt: FieldValue.serverTimestamp(),
           status: "active"
         });
-      } else if (piggyAddedMB > 0) {
-        tx.update(customerRef, { piggyMB: currentPiggyMB + piggyAddedMB, updatedAt: FieldValue.serverTimestamp() });
+      } else {
+        if (piggyAddedMB > 0) customerUpdate.piggyMB = currentPiggyMB + piggyAddedMB;
+        tx.update(customerRef, customerUpdate);
+      }
+      if (loyaltyReward) {
+        tx.update(loyaltyReward.ref, {
+          status: "issued", issuedTo: customerId, issuedAt: FieldValue.serverTimestamp(),
+          issuedBy: "loyalty-auto", sourceEventId: eventId
+        });
+        tx.create(db.collection("sanaNet").doc("customerLedger").collection("items").doc("loyalty_" + hash(eventId)), {
+          customerId, type: "loyalty_reward", packageId, card: loyaltyReward.card,
+          eventId, createdAt: FieldValue.serverTimestamp()
+        });
+        tx.create(db.collection("sanaNet").doc("notifications").collection("items").doc("loyalty_" + hash(eventId)), {
+          title: "تم إصدار كرت ولاء مجاني",
+          message: "اكتمل عدد الشحنات المطلوبة وتم صرف كرت مجاني تلقائياً.",
+          details: matchedPackage.name || packageId, type: "success", customerId,
+          card: loyaltyReward.card, createdAt: FieldValue.serverTimestamp(), source: "router-event"
+        });
       }
 
       tx.set(cardRef, {
         cardHash,
         customerId,
         routerId,
+        packageId: packageId || null,
         firstCharged: isFirstCard,
         linkedAt: FieldValue.serverTimestamp(),
         lastChargeTransactionId: transactionId
