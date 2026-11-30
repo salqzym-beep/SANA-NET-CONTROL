@@ -83,6 +83,36 @@ module.exports = async function handler(req, res) {
 
     const db = getFirestore(app);
 
+    if (req.method === "GET" && path === "/admin/routers") {
+      const snap = await db.collection("sanaNet").doc("routers").collection("items").orderBy("createdAt", "desc").get();
+      return reply(res, 200, { ok: true, routers: snap.docs.map(doc => {
+        const d = doc.data();
+        return { id:doc.id, name:d.name, host:d.host, port:d.port, username:d.username||"", notes:d.notes||"",
+          enabled:d.enabled!==false, connectionStatus:"not-tested", createdAt:d.createdAt||null, updatedAt:d.updatedAt||null };
+      }) });
+    }
+    if (req.method === "POST" && path === "/admin/routers") {
+      const body=req.body||{}, id=body.id?String(body.id):require("node:crypto").randomUUID();
+      const name=String(body.name||"").trim(), host=String(body.host||"").trim();
+      const username=String(body.username||"").trim(), notes=String(body.notes||"").trim();
+      const port=Number(body.port||8728), enabled=body.enabled!==false;
+      if(!/^[a-zA-Z0-9_-]{8,80}$/.test(id)||!name||name.length>80||!host||host.length>253||/[\\s/]/.test(host)||
+         !Number.isInteger(port)||port<1||port>65535||username.length>64||notes.length>240)
+        return reply(res,400,{ok:false,error:"INVALID_ROUTER",message:"تحقق من اسم الراوتر والعنوان والمنفذ والحقول المدخلة."});
+      const ref=db.collection("sanaNet").doc("routers").collection("items").doc(id), old=await ref.get();
+      const record={name,host,port,username,notes,enabled,connectionStatus:"not-tested",updatedAt:FieldValue.serverTimestamp(),updatedBy:decoded.uid};
+      if(!old.exists){record.createdAt=FieldValue.serverTimestamp();record.createdBy=decoded.uid;}
+      await ref.set(record,{merge:true});
+      return reply(res,200,{ok:true,id,message:"تم حفظ بيانات الراوتر. الاتصال الفعلي غير مفعّل في هذه المرحلة."});
+    }
+    if (req.method === "POST" && path === "/admin/routers/delete") {
+      const id=String((req.body&&req.body.id)||"");
+      if(!/^[a-zA-Z0-9_-]{8,80}$/.test(id)) return reply(res,400,{ok:false,error:"INVALID_ROUTER_ID",message:"معرّف الراوتر غير صالح."});
+      const ref=db.collection("sanaNet").doc("routers").collection("items").doc(id), old=await ref.get();
+      if(!old.exists) return reply(res,404,{ok:false,error:"ROUTER_NOT_FOUND",message:"الراوتر غير موجود."});
+      await ref.delete(); return reply(res,200,{ok:true,id});
+    }
+
     if (req.method === "GET" && path === "/admin/pools/summary") {
       const pools = await db.collection("sanaNet").doc("pools").listCollections();
       const result = {};
