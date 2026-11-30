@@ -514,6 +514,7 @@
         let opts = state.piggyTiers.map(t => `<option value="${t.id}">الحصالة - ${t.label}</option>`);
         opts = opts.concat(state.loyaltyPackages.map(p => `<option value="loyalty_${p.id}">الكرت المجاني - ${p.name}</option>`));
         opts.push(`<option value="wheel_prizes">جوائز عجلة الحظ</option>`);
+        opts.push(`<option value="wallet_cards">كروت المحفظة الاحتياطية</option>`);
         sel.innerHTML = opts.join("");
         sel.onchange = renderPoolSummary;
         renderPoolSummary();
