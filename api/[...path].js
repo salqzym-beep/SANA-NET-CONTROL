@@ -114,7 +114,8 @@ module.exports = async function handler(req, res) {
       const routerRef = db.collection("sanaNet").doc("routers").collection("items").doc(routerId);
       const routerSnap = await routerRef.get();
       if (!routerSnap.exists || routerSnap.data().enabled === false) return reply(res, 404, { ok: false, error: "ROUTER_NOT_REGISTERED" });
-      const endpoint = "https://sana-net-control.vercel.app/api/router/heartbeat?routerId=" + encodeURIComponent(routerId);
+      const deploymentHost = process.env.VERCEL_ENV === "production" ? "https://sana-net-control.vercel.app" : (process.env.VERCEL_URL ? "https://" + process.env.VERCEL_URL : "https://sana-net-control.vercel.app");
+      const endpoint = deploymentHost + "/api/router/heartbeat?routerId=" + encodeURIComponent(routerId);
       const source = [
         '# SANA NET - RouterOS 6.49+ outbound cloud link',
         '/system script remove [find name="sana-net-cloud-link"]',
