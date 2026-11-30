@@ -753,7 +753,7 @@
         const payload = { id:document.getElementById("router-edit-id").value||undefined,
             name:document.getElementById("router-name").value.trim(), host:document.getElementById("router-host").value.trim(),
             port:Number(document.getElementById("router-port").value||8728), username:document.getElementById("router-username").value.trim(),
-            notes:document.getElementById("router-notes").value.trim() };
+            notes:document.getElementById("router-notes").value.trim(), enabled:(routerRecords.find(r => r.id === document.getElementById("router-edit-id").value) || {}).enabled !== false };
         if(!payload.name||!payload.host) return routerMessage("أدخل اسم الراوتر وعنوان IP أو DNS.",true);
         if(!Number.isInteger(payload.port)||payload.port<1||payload.port>65535) return routerMessage("رقم المنفذ غير صالح.",true);
         try { document.getElementById("router-save-btn").disabled=true; await routerApi("/admin/routers","POST",payload);
