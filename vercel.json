@@ -1,0 +1,14 @@
+{
+  "redirects": [
+    {
+      "source": "/",
+      "destination": "/hotspot/",
+      "permanent": false
+    },
+    {
+      "source": "/admin",
+      "destination": "/admin-panel/",
+      "permanent": false
+    }
+  ]
+}
