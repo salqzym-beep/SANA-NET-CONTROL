@@ -145,7 +145,7 @@ module.exports = async function handler(req, res) {
          !Number.isInteger(port)||port<1||port>65535||username.length>64||notes.length>240)
         return reply(res,400,{ok:false,error:"INVALID_ROUTER",message:"تحقق من اسم الراوتر والعنوان والمنفذ والحقول المدخلة."});
       const ref=db.collection("sanaNet").doc("routers").collection("items").doc(id), old=await ref.get();
-      const record={name,host,port,username,notes,enabled,connectionStatus:"not-tested",updatedAt:FieldValue.serverTimestamp(),updatedBy:decoded.uid};
+      const record={name,host,port,username,notes,enabled,connectionStatus:old.exists?(old.data().connectionStatus||"not-connected"):"not-tested",updatedAt:FieldValue.serverTimestamp(),updatedBy:decoded.uid};
       if(!old.exists){record.createdAt=FieldValue.serverTimestamp();record.createdBy=decoded.uid;}
       await ref.set(record,{merge:true});
       return reply(res,200,{ok:true,id,message:"تم حفظ بيانات الراوتر. الاتصال الفعلي غير مفعّل في هذه المرحلة."});
