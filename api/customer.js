@@ -72,7 +72,7 @@ module.exports = async function handler(req, res) {
         wheel = { eligible: true, spunForCurrentCard: playSnap.exists, packageName: activePackage.name || "" };
       }
       const walletSnap = settings.features && settings.features.wallet
-        ? await db.collection("sanaNet").doc("walletCards").collection("items").where("customerId", "==", session.sub).where("status", "==", "saved").limit(Math.max(1, Math.min(5, Number(settings.maxWalletCards) || 2))).get()
+        ? await db.collection("sanaNet").doc("walletCards").collection("items").where("customerId", "==", session.sub).limit(20).get()
         : null;
       return reply(res, 200, {
         ok: true, customerId: session.sub,
@@ -82,7 +82,7 @@ module.exports = async function handler(req, res) {
           tiers: settings.features && settings.features.piggyBank && Array.isArray(settings.piggyTiers)
             ? settings.piggyTiers.map(t => ({ id: t.id, label: t.label, mb: Number(t.mb) || 0 })) : []
         },
-        walletCards: walletSnap ? walletSnap.docs.map(d => d.data().cardCode) : [],
+        walletCards: walletSnap ? walletSnap.docs.filter(d => d.data().status === "saved").sort((a,b) => (a.data().createdAt && a.data().createdAt.toMillis ? a.data().createdAt.toMillis() : 0) - (b.data().createdAt && b.data().createdAt.toMillis ? b.data().createdAt.toMillis() : 0)).map(d => ({ id: d.id, cardCode: d.data().cardCode })) : [],
         loyalty, wheel,
         features: {
           wallet: !!(settings.features && settings.features.wallet),
@@ -94,6 +94,59 @@ module.exports = async function handler(req, res) {
         piggyTiers: settings.features && settings.features.piggyBank && Array.isArray(settings.piggyTiers)
           ? settings.piggyTiers.map(t => ({ id: t.id, label: t.label, mb: Number(t.mb) || 0 })) : []
       });
+    }
+
+    if (action === "wallet-save" || action === "wallet-claim" || action === "wallet-remove") {
+      const featuresSnap = await settingsRef.get();
+      const settings = featuresSnap.exists ? (featuresSnap.data().settings || {}) : {};
+      if (settings["test-mode"] !== false || !(settings.features && settings.features.wallet)) {
+        return reply(res, 403, { ok: false, error: "WALLET_DISABLED", message: "المحفظة غير مفعلة من لوحة التحكم." });
+      }
+      const walletCollection = db.collection("sanaNet").doc("walletCards").collection("items");
+      const maxCards = Math.max(1, Math.min(5, Math.floor(Number(settings.maxWalletCards) || 2)));
+      if (action === "wallet-save") {
+        const cardCode = String(body.cardCode || "").trim();
+        if (cardCode.length < 4 || cardCode.length > 128) return reply(res, 400, { ok: false, error: "INVALID_CARD_CODE", message: "رقم الكرت غير صالح." });
+        const stockRef = db.collection("sanaNet").doc("pools").collection("wallet_cards").doc(createHash("sha256").update(cardCode).digest("hex"));
+        const walletRef = walletCollection.doc(session.sub + "_" + createHash("sha256").update(cardCode).digest("hex"));
+        const outcome = await db.runTransaction(async tx => {
+          const [customerSnap, stockSnap, walletSnap, customerWallet] = await Promise.all([
+            tx.get(customerRef), tx.get(stockRef), tx.get(walletRef),
+            tx.get(walletCollection.where("customerId", "==", session.sub).limit(20))
+          ]);
+          if (!customerSnap.exists || customerSnap.data().status !== "active") throw new Error("CUSTOMER_INACTIVE");
+          if (walletSnap.exists) throw new Error("WALLET_DUPLICATE");
+          const count = customerWallet.docs.filter(d => d.data().status === "saved").length;
+          if (count >= maxCards) throw new Error("WALLET_FULL");
+          if (!stockSnap.exists || stockSnap.data().status !== "available" || stockSnap.data().card !== cardCode) throw new Error("WALLET_CARD_NOT_AVAILABLE");
+          tx.update(stockRef, { status: "reserved", reservedTo: session.sub, reservedAt: FieldValue.serverTimestamp() });
+          tx.create(walletRef, { customerId: session.sub, cardCode, stockId: stockRef.id, status: "saved", createdAt: FieldValue.serverTimestamp() });
+          return { saved: true, count: count + 1 };
+        });
+        return reply(res, 200, { ok: true, ...outcome, message: "تم حفظ الكرت في المحفظة." });
+      }
+      const walletId = String(body.walletId || "");
+      if (!/^[a-zA-Z0-9_-]{8,160}$/.test(walletId)) return reply(res, 400, { ok: false, error: "INVALID_WALLET_CARD", message: "بيانات كرت المحفظة غير صالحة." });
+      const walletRef = walletCollection.doc(walletId);
+      const outcome = await db.runTransaction(async tx => {
+        const walletSnap = await tx.get(walletRef);
+        if (!walletSnap.exists || walletSnap.data().customerId !== session.sub || walletSnap.data().status !== "saved") throw new Error("WALLET_CARD_NOT_FOUND");
+        const item = walletSnap.data();
+        const stockRef = db.collection("sanaNet").doc("pools").collection("wallet_cards").doc(item.stockId);
+        const stockSnap = await tx.get(stockRef);
+        if (action === "wallet-claim") {
+          if (!stockSnap.exists || stockSnap.data().status !== "reserved" || stockSnap.data().reservedTo !== session.sub) throw new Error("WALLET_STOCK_MISMATCH");
+          tx.update(walletRef, { status: "used", usedAt: FieldValue.serverTimestamp() });
+          tx.update(stockRef, { status: "issued", issuedTo: session.sub, issuedAt: FieldValue.serverTimestamp() });
+          return { cardCode: item.cardCode };
+        }
+        if (stockSnap.exists && stockSnap.data().status === "reserved" && stockSnap.data().reservedTo === session.sub) {
+          tx.update(stockRef, { status: "available", reservedTo: FieldValue.delete(), reservedAt: FieldValue.delete() });
+        }
+        tx.update(walletRef, { status: "removed", removedAt: FieldValue.serverTimestamp() });
+        return { removed: true };
+      });
+      return reply(res, 200, { ok: true, ...outcome, message: action === "wallet-claim" ? "تم تجهيز الكرت للاستخدام." : "تم حذف الكرت من المحفظة." });
     }
 
     if (action === "wheel-spin") {
@@ -213,6 +266,11 @@ module.exports = async function handler(req, res) {
     const known = {
       CUSTOMER_INACTIVE: [403, "حساب المستخدم غير نشط."],
       INSUFFICIENT_PIGGY_BALANCE: [409, "رصيد الحصالة غير كافٍ."],
+      WALLET_DUPLICATE: [409, "هذا الكرت محفوظ بالفعل في المحفظة."],
+      WALLET_FULL: [409, "المحفظة وصلت إلى الحد الأقصى للكروت."],
+      WALLET_CARD_NOT_AVAILABLE: [409, "الكرت غير موجود في مخزون المحفظة أو تم استخدامه."],
+      WALLET_CARD_NOT_FOUND: [404, "الكرت غير موجود في محفظتك."],
+      WALLET_STOCK_MISMATCH: [409, "تعذر التحقق من حالة الكرت في المخزون."],
       OUT_OF_STOCK: [409, "لا يوجد مخزون متاح لهذه الفئة."],
       INVALID_STOCK_CARD: [409, "بيانات الكرت في المخزون غير سليمة."]
     };
