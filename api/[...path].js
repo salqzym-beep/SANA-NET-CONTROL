@@ -3,7 +3,7 @@ const { getAuth } = require("firebase-admin/auth");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { createHash } = require("node:crypto");
 
-const ADMIN_UID = "0pBbrIWNTSNLk0MpWSbJilYVJKD";
+const ADMIN_UID = "0pBbrIWNTSNLk0MpWSbJilYVJKD2";
 
 function getAdminApp() {
   if (getApps().length) return getApps()[0];
@@ -54,7 +54,7 @@ module.exports = async function handler(req, res) {
       service: "SANA NET Vercel API",
       status: "ready",
       database: "firebase-admin",
-      routerIntegration: "not-configured"
+      routerIntegration: "outbound-agent-preview"
     });
   }
 
@@ -65,23 +65,24 @@ module.exports = async function handler(req, res) {
 
   try {
     const app = getAdminApp();
-    const authHeader = req.headers.authorization || "";
-    const tokenMatch = authHeader.match(/^Bearer\s+(.+)$/i);
-    if (!tokenMatch) {
-      return reply(res, 401, { ok: false, error: "AUTH_REQUIRED", message: "سجّل دخول المدير أولاً." });
-    }
-
-    let decoded;
-    try {
-      decoded = await getAuth(app).verifyIdToken(tokenMatch[1], true);
-    } catch {
-      return reply(res, 401, { ok: false, error: "INVALID_TOKEN", message: "انتهت جلسة الدخول؛ سجّل الدخول مجدداً." });
-    }
-    if (decoded.uid !== ADMIN_UID) {
-      return reply(res, 403, { ok: false, error: "ADMIN_ONLY", message: "هذه العملية مخصصة لمدير سنا نت." });
-    }
-
     const db = getFirestore(app);
+    const isRouterAgent = path.startsWith("/router/agent/");
+    let decoded = null;
+    if (!isRouterAgent) {
+      const authHeader = req.headers.authorization || "";
+      const tokenMatch = authHeader.match(/^Bearer\s+(.+)$/i);
+      if (!tokenMatch) {
+        return reply(res, 401, { ok: false, error: "AUTH_REQUIRED", message: "سجّل دخول المدير أولاً." });
+      }
+      try {
+        decoded = await getAuth(app).verifyIdToken(tokenMatch[1], true);
+      } catch {
+        return reply(res, 401, { ok: false, error: "INVALID_TOKEN", message: "انتهت جلسة الدخول؛ سجّل الدخول مجدداً." });
+      }
+      if (decoded.uid !== ADMIN_UID) {
+        return reply(res, 403, { ok: false, error: "ADMIN_ONLY", message: "هذه العملية مخصصة لمدير سنا نت." });
+      }
+    }
 
     if (req.method === "GET" && path === "/admin/pools/summary") {
       const pools = await db.collection("sanaNet").doc("pools").listCollections();
@@ -161,6 +162,158 @@ module.exports = async function handler(req, res) {
       });
 
       return reply(res, 200, { ok: true, poolId, received: cards.length, added, duplicates });
+    }
+
+
+    // Router agent channel: outbound polling works behind NAT/CGNAT.
+    // Configure SANA_ROUTER_TOKEN as a Vercel server-only environment variable.
+    if (path.startsWith("/router/agent/")) {
+      const configuredToken = process.env.SANA_ROUTER_TOKEN || "";
+      const suppliedToken = String(req.headers["x-sana-router-token"] || "");
+      if (!configuredToken || suppliedToken.length < 32 || suppliedToken !== configuredToken) {
+        return reply(res, 401, { ok: false, error: "ROUTER_AUTH_FAILED" });
+      }
+      const routerId = "SANA-NET";
+      const routerRef = db.collection("sanaNet").doc("routers").collection("devices").doc(routerId);
+
+      // RouterOS 6 friendly plain-text protocol: no JSON response parser required on the router.
+      if (req.method === "POST" && path === "/router/agent/ros/heartbeat") {
+        const body = req.body || {};
+        await routerRef.set({
+          online: true,
+          lastSeenAt: FieldValue.serverTimestamp(),
+          version: String(body.version || "RouterOS 6").slice(0, 40),
+          identity: String(body.identity || routerId).slice(0, 80),
+          resource: {
+            uptime: String(body.uptime || "").slice(0, 80),
+            cpuLoad: Number.isFinite(Number(body.cpuLoad)) ? Number(body.cpuLoad) : null,
+            freeMemory: Number.isFinite(Number(body.freeMemory)) ? Number(body.freeMemory) : null
+          }
+        }, { merge: true });
+        res.setHeader("Content-Type", "text/plain; charset=utf-8");
+        return res.status(200).send("OK");
+      }
+      if (req.method === "GET" && path === "/router/agent/ros/next") {
+        const commandsRef = db.collection("sanaNet").doc("routerCommands").collection(routerId);
+        const snap = await commandsRef.where("status", "==", "queued").orderBy("createdAt", "asc").limit(1).get();
+        let claimed = null;
+        if (!snap.empty) {
+          const doc = snap.docs[0];
+          claimed = await db.runTransaction(async tx => {
+            const fresh = await tx.get(doc.ref);
+            if (!fresh.exists || fresh.data().status !== "queued") return null;
+            tx.update(doc.ref, { status: "claimed", claimedAt: FieldValue.serverTimestamp(), attempts: FieldValue.increment(1) });
+            const p = fresh.data().payload || {};
+            return [doc.id, fresh.data().action, p.username || "", p.password || "", p.profile || "", p.server || "", p.comment || ""]
+              .map(value => String(value).replace(/[|\\r\\n]/g, " ")).join("|");
+          });
+        }
+        res.setHeader("Content-Type", "text/plain; charset=utf-8");
+        return res.status(200).send(claimed || "NONE");
+      }
+      if (req.method === "POST" && path === "/router/agent/ros/result") {
+        const body = req.body || {};
+        const commandId = String(body.commandId || "");
+        if (!/^[a-zA-Z0-9_-]{8,120}$/.test(commandId)) {
+          res.setHeader("Content-Type", "text/plain; charset=utf-8");
+          return res.status(400).send("INVALID_COMMAND_ID");
+        }
+        const commandRef = db.collection("sanaNet").doc("routerCommands").collection(routerId).doc(commandId);
+        const updated = await db.runTransaction(async tx => {
+          const current = await tx.get(commandRef);
+          if (!current.exists || current.data().status !== "claimed") return false;
+          tx.update(commandRef, {
+            status: body.ok === true ? "completed" : "failed",
+            result: String(body.result || "").slice(0, 2000),
+            completedAt: FieldValue.serverTimestamp()
+          });
+          return true;
+        });
+        res.setHeader("Content-Type", "text/plain; charset=utf-8");
+        return res.status(updated ? 200 : 409).send(updated ? "OK" : "COMMAND_NOT_CLAIMED");
+      }
+      if (req.method === "POST" && path === "/router/agent/heartbeat") {
+        const body = req.body || {};
+        const safe = {
+          online: true,
+          lastSeenAt: FieldValue.serverTimestamp(),
+          version: String(body.version || "unknown").slice(0, 40),
+          identity: String(body.identity || routerId).slice(0, 80),
+          resource: {
+            uptime: String((body.resource || {}).uptime || "").slice(0, 80),
+            cpuLoad: Number.isFinite(Number((body.resource || {}).cpuLoad)) ? Number((body.resource || {}).cpuLoad) : null,
+            freeMemory: Number.isFinite(Number((body.resource || {}).freeMemory)) ? Number((body.resource || {}).freeMemory) : null
+          }
+        };
+        await routerRef.set(safe, { merge: true });
+        return reply(res, 200, { ok: true, routerId, serverTime: new Date().toISOString() });
+      }
+      if (req.method === "GET" && path === "/router/agent/next") {
+        const commandsRef = db.collection("sanaNet").doc("routerCommands").collection(routerId);
+        const snap = await commandsRef.where("status", "==", "queued").orderBy("createdAt", "asc").limit(1).get();
+        if (snap.empty) return reply(res, 200, { ok: true, command: null });
+        const doc = snap.docs[0];
+        const claimed = await db.runTransaction(async tx => {
+          const fresh = await tx.get(doc.ref);
+          if (!fresh.exists || fresh.data().status !== "queued") return null;
+          tx.update(doc.ref, { status: "claimed", claimedAt: FieldValue.serverTimestamp(), attempts: FieldValue.increment(1) });
+          return { id: doc.id, action: fresh.data().action, payload: fresh.data().payload || {} };
+        });
+        return reply(res, 200, { ok: true, command: claimed });
+      }
+      if (req.method === "POST" && path === "/router/agent/result") {
+        const body = req.body || {};
+        const commandId = String(body.commandId || "");
+        if (!/^[a-zA-Z0-9_-]{8,120}$/.test(commandId)) return reply(res, 400, { ok: false, error: "INVALID_COMMAND_ID" });
+        const commandRef = db.collection("sanaNet").doc("routerCommands").collection(routerId).doc(commandId);
+        const updated = await db.runTransaction(async tx => {
+          const current = await tx.get(commandRef);
+          if (!current.exists || current.data().status !== "claimed") return false;
+          tx.update(commandRef, {
+            status: body.ok === true ? "completed" : "failed",
+            result: String(body.result || "").slice(0, 2000),
+            completedAt: FieldValue.serverTimestamp()
+          });
+          return true;
+        });
+        if (!updated) return reply(res, 409, { ok: false, error: "COMMAND_NOT_CLAIMED" });
+        return reply(res, 200, { ok: true });
+      }
+      return reply(res, 404, { ok: false, error: "ROUTER_AGENT_ROUTE_NOT_FOUND" });
+    }
+
+    if (path === "/admin/router/commands" && req.method === "GET") {
+      const snap = await db.collection("sanaNet").doc("routerCommands").collection("SANA-NET")
+        .orderBy("createdAt", "desc").limit(30).get();
+      return reply(res, 200, { ok: true, commands: snap.docs.map(doc => ({ id: doc.id, ...doc.data() })) });
+    }
+
+    if (path === "/admin/router/status" && req.method === "GET") {
+      const snap = await db.collection("sanaNet").doc("routers").collection("devices").doc("SANA-NET").get();
+      return reply(res, 200, { ok: true, router: snap.exists ? { id: "SANA-NET", ...snap.data() } : null });
+    }
+
+    if (path === "/admin/router/commands" && req.method === "POST") {
+      const body = req.body || {};
+      const allowed = new Set(["get-resource", "get-interfaces", "get-hotspot-active", "get-hotspot-users", "disconnect-hotspot-user", "create-hotspot-user", "disable-hotspot-user", "enable-hotspot-user"]);
+      const action = String(body.action || "");
+      if (!allowed.has(action)) return reply(res, 400, { ok: false, error: "UNSUPPORTED_ROUTER_ACTION" });
+      const payload = body.payload && typeof body.payload === "object" ? body.payload : {};
+      const cleanPayload = {};
+      for (const key of ["username", "password", "profile", "server", "comment"]) {
+        if (payload[key] !== undefined) cleanPayload[key] = String(payload[key]).slice(0, 128);
+      }
+      if (["disconnect-hotspot-user", "disable-hotspot-user", "enable-hotspot-user"].includes(action) && !cleanPayload.username) {
+        return reply(res, 400, { ok: false, error: "USERNAME_REQUIRED" });
+      }
+      if (action === "create-hotspot-user" && (!cleanPayload.username || !cleanPayload.password)) {
+        return reply(res, 400, { ok: false, error: "USERNAME_AND_PASSWORD_REQUIRED" });
+      }
+      const ref = await db.collection("sanaNet").doc("routerCommands").collection("SANA-NET").add({
+        action, payload: cleanPayload, status: "queued",
+        createdAt: FieldValue.serverTimestamp(), createdBy: decoded.uid
+      });
+      return reply(res, 202, { ok: true, commandId: ref.id, status: "queued" });
     }
 
     return reply(res, 404, { ok: false, error: "NOT_FOUND", message: "المسار المطلوب غير موجود." });
