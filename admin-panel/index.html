@@ -52,6 +52,7 @@
 
     <div class="tabs">
         <button class="tab-btn active" onclick="showTab('tab-api', this)">🔑 مفتاح الربط الخارجي</button>
+        <button class="tab-btn" onclick="showTab('tab-routers', this); loadRouters()">📡 إدارة أجهزة MikroTik</button>
         <button class="tab-btn" onclick="showTab('tab-pages', this)">📄 الدخول / الحالة / الخروج</button>
         <button class="tab-btn" onclick="showTab('tab-toggles', this)">🔘 تشغيل/إيقاف الميزات</button>
         <button class="tab-btn" onclick="showTab('tab-piggy', this)">🪙 مستويات الحصالة</button>
@@ -73,6 +74,26 @@
     </div>
 
     <div id="tab-piggy-requests" class="panel"><h3 style="color:#22d3ee">🪙 طلبات استلام رصيد الحصالة</h3><p style="color:#94a3b8;font-size:12px;margin:10px 0">لا يُخصم الرصيد ولا يُصرف الكرت إلا بعد موافقتك. الرفض لا يغيّر رصيد العميل.</p><div id="piggy-requests-list">جارٍ تحميل الطلبات...</div></div>
+    <div id="tab-routers" class="panel">
+        <h3 style="color:#22d3ee;margin-bottom:8px">📡 إضافة وإدارة أجهزة MikroTik</h3>
+        <p style="color:#fbbf24;font-size:13px;margin-bottom:14px">هذه المرحلة لإدارة بيانات الأجهزة فقط. الاتصال الفعلي واختبار الراوتر وتنفيذ الأوامر ستُفعّل بعد إكمال بقية الميزات.</p>
+        <div class="grid-2">
+            <div class="field"><label>اسم الشبكة / الراوتر</label><input id="router-name" maxlength="80" placeholder="الراوتر الرئيسي"></div>
+            <div class="field"><label>عنوان IP أو DNS</label><input id="router-host" maxlength="253" placeholder="192.168.88.1"></div>
+            <div class="field"><label>منفذ API</label><input id="router-port" type="number" min="1" max="65535" value="8728"></div>
+            <div class="field"><label>اسم مستخدم الإدارة (للتجهيز لاحقاً)</label><input id="router-username" maxlength="64"></div>
+            <div class="field"><label>ملاحظات</label><input id="router-notes" maxlength="240"></div>
+        </div>
+        <input type="hidden" id="router-edit-id">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
+            <button class="btn btn-success" id="router-save-btn" onclick="saveRouter()">حفظ الراوتر</button>
+            <button class="btn" onclick="resetRouterForm()">تفريغ الحقول</button>
+            <button class="btn btn-warn" onclick="loadRouters()">تحديث القائمة</button>
+        </div>
+        <div id="router-message" role="status" style="font-size:13px;margin:10px 0;color:#94a3b8"></div>
+        <div id="routers-list" style="overflow-x:auto"><p style="color:#94a3b8">افتح القسم لتحميل الأجهزة المسجلة.</p></div>
+    </div>
+
     <!-- 1. مفتاح الربط الخارجي -->
     <div id="tab-api" class="panel active">
         <h3 style="margin-bottom:12px;color:#22d3ee;">🔑 إعدادات الربط الخارجي (تُطبق تلقائياً على الأدمن، الدخول، الحالة، والخروج)</h3>
@@ -686,6 +707,76 @@
         } catch (error) {
             alert("تعذر رفع المخزون عبر خادم Vercel: " + (error.message || firebaseErrorMessage(error)));
         }
+    }
+
+    let routerRecords = [];
+    function routerMessage(message, isError = false) {
+        const el = document.getElementById("router-message");
+        if (el) { el.textContent = message; el.style.color = isError ? "#fca5a5" : "#34d399"; }
+    }
+    function resetRouterForm() {
+        ["router-edit-id","router-name","router-host","router-username","router-notes"].forEach(id => document.getElementById(id).value = "");
+        document.getElementById("router-port").value = "8728";
+        document.getElementById("router-save-btn").textContent = "حفظ الراوتر";
+    }
+    async function routerApi(path, method = "GET", body) {
+        if (!signedInUser) throw new Error("انتهت جلسة المدير. سجّل الدخول مجدداً.");
+        const token = await signedInUser.getIdToken();
+        const response = await fetch("/api" + path, {
+            method, headers: { "Authorization": "Bearer " + token, ...(body ? { "Content-Type": "application/json" } : {}) },
+            ...(body ? { body: JSON.stringify(body) } : {}), cache: "no-store"
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.ok) throw new Error(result.message || result.error || ("HTTP " + response.status));
+        return result;
+    }
+    async function loadRouters() {
+        const list = document.getElementById("routers-list");
+        if (!list) return;
+        list.textContent = "جارٍ تحميل قائمة الراوترات...";
+        try { const result = await routerApi("/admin/routers"); routerRecords = Array.isArray(result.routers) ? result.routers : []; renderRouters(); }
+        catch (error) { list.textContent = "تعذر تحميل الأجهزة: " + error.message; routerMessage(error.message, true); }
+    }
+    function escapeRouterText(value) {
+        return String(value == null ? "" : value).replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+    }
+    function renderRouters() {
+        const list = document.getElementById("routers-list");
+        if (!routerRecords.length) { list.textContent = "لا توجد أجهزة مسجلة حتى الآن."; return; }
+        list.innerHTML = '<table><thead><tr><th>الاسم</th><th>العنوان</th><th>المنفذ</th><th>المستخدم</th><th>الحالة</th><th>الاتصال</th><th>إجراءات</th></tr></thead><tbody>' +
+            routerRecords.map(r => '<tr><td>'+escapeRouterText(r.name)+'</td><td dir="ltr">'+escapeRouterText(r.host)+'</td><td>'+Number(r.port)+'</td><td>'+escapeRouterText(r.username||"—")+'</td><td>'+(r.enabled?"مفعّل":"موقوف")+'</td><td style="color:#fbbf24">لم يُختبر بعد</td><td>' +
+            '<button class="btn" onclick="editRouter(\''+escapeRouterText(r.id)+'\')">تعديل</button> '+
+            '<button class="btn btn-warn" onclick="toggleRouter(\''+escapeRouterText(r.id)+'\')">'+(r.enabled?"إيقاف":"تفعيل")+'</button> '+
+            '<button class="btn btn-danger" onclick="deleteRouter(\''+escapeRouterText(r.id)+'\')">حذف</button></td></tr>').join("")+'</tbody></table>';
+    }
+    async function saveRouter() {
+        const payload = { id:document.getElementById("router-edit-id").value||undefined,
+            name:document.getElementById("router-name").value.trim(), host:document.getElementById("router-host").value.trim(),
+            port:Number(document.getElementById("router-port").value||8728), username:document.getElementById("router-username").value.trim(),
+            notes:document.getElementById("router-notes").value.trim() };
+        if(!payload.name||!payload.host) return routerMessage("أدخل اسم الراوتر وعنوان IP أو DNS.",true);
+        if(!Number.isInteger(payload.port)||payload.port<1||payload.port>65535) return routerMessage("رقم المنفذ غير صالح.",true);
+        try { document.getElementById("router-save-btn").disabled=true; await routerApi("/admin/routers","POST",payload);
+            resetRouterForm(); await loadRouters(); routerMessage("تم حفظ بيانات الراوتر. الاتصال الفعلي مؤجل للمرحلة التالية.");
+        } catch(error) { routerMessage("تعذر حفظ الراوتر: "+error.message,true); }
+        finally { document.getElementById("router-save-btn").disabled=false; }
+    }
+    function editRouter(id) {
+        const r=routerRecords.find(x=>x.id===id); if(!r)return;
+        document.getElementById("router-edit-id").value=r.id; document.getElementById("router-name").value=r.name||"";
+        document.getElementById("router-host").value=r.host||""; document.getElementById("router-port").value=r.port||8728;
+        document.getElementById("router-username").value=r.username||""; document.getElementById("router-notes").value=r.notes||"";
+        document.getElementById("router-save-btn").textContent="حفظ التعديلات";
+    }
+    async function toggleRouter(id) {
+        const r=routerRecords.find(x=>x.id===id); if(!r)return;
+        try { await routerApi("/admin/routers","POST",{...r,enabled:!r.enabled}); await loadRouters(); routerMessage("تم تحديث حالة الجهاز."); }
+        catch(error) { routerMessage("تعذر تحديث الحالة: "+error.message,true); }
+    }
+    async function deleteRouter(id) {
+        const r=routerRecords.find(x=>x.id===id); if(!r||!confirm("تأكيد حذف بيانات الراوتر "+r.name+"؟"))return;
+        try { await routerApi("/admin/routers/delete","POST",{id}); routerRecords=routerRecords.filter(x=>x.id!==id); renderRouters(); routerMessage("تم حذف بيانات الراوتر."); }
+        catch(error) { routerMessage("تعذر حذف الراوتر: "+error.message,true); }
     }
 
     function exportConfigJS() {
