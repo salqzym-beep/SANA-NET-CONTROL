@@ -54,7 +54,7 @@ module.exports = async function handler(req, res) {
       service: "SANA NET Vercel API",
       status: "ready",
       database: "firebase-admin",
-      routerIntegration: "not-configured"
+      routerIntegration: "router-initiated-cloud-heartbeat"
     });
   }
 
