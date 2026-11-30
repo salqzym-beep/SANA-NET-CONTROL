@@ -96,11 +96,11 @@
             return await res.json();
         },
         getDashboard: () => SanaAPI.request("/customer", { action: "dashboard" }),
-        saveWallet: () => Promise.reject(new Error("المحفظة لم تُفعّل بعد على الخادم.")),
-        claimWallet: () => Promise.reject(new Error("المحفظة لم تُفعّل بعد على الخادم.")),
-        removeWallet: () => Promise.reject(new Error("المحفظة لم تُفعّل بعد على الخادم.")),
+        saveWallet: (cardCode) => SanaAPI.request("/customer", { action: "wallet-save", cardCode }),
+        claimWallet: (walletId) => SanaAPI.request("/customer", { action: "wallet-claim", walletId }),
+        removeWallet: (walletId) => SanaAPI.request("/customer", { action: "wallet-remove", walletId }),
         piggyClaim: (tierId) => SanaAPI.request("/customer", { action: "piggy-claim", tierId, requestId: (crypto.randomUUID ? crypto.randomUUID() : "claim_" + Date.now() + "_" + Math.random().toString(36).slice(2)) }),
-        spinWheel: () => Promise.reject(new Error("عجلة الحظ لم تُفعّل بعد على الخادم.")),
+        spinWheel: () => SanaAPI.request("/customer", { action: "wheel-spin" }),
         setSpeed: (speedId, limit) => SanaAPI.request("/mikrotik/speed", { speedId, limit }),
         toggleUpdates: (block) => SanaAPI.request("/mikrotik/updates-block", { block }),
 
