@@ -197,7 +197,7 @@
         <h3 style="margin-bottom:12px;">شحن كروت الجوائز والميزات</h3>
         <div class="grid-2">
             <div class="field"><label>اختر الخزينة</label><select id="pool-select"></select></div>
-            <div class="field"><label>أرقام الكروت (كل كرت في سطر)</label><textarea id="pool-cards" rows="6" placeholder="12345678&#10;87654321"></textarea></div>
+            <div class="field"><label>أسماء المستخدمين فقط (كل اسم مستخدم في سطر مستقل)</label><textarea id="pool-cards" rows="6" placeholder="user001&#10;user002&#10;user003" autocomplete="off" spellcheck="false"></textarea></div>
         </div>
         <div id="pool-inventory-summary" style="margin:12px 0;padding:12px;background:#172033;border:1px solid #334155;border-radius:10px;color:#cbd5e1;text-align:center">جارٍ تحميل أعداد المخزون...</div>
         <button class="btn btn-success" onclick="uploadPool()">رفع الكروت للمخزون</button>
@@ -659,8 +659,8 @@
 
     async function uploadPool() {
         saveLocal();
-        const cards = document.getElementById("pool-cards").value.split("\n").map(s => s.trim()).filter(Boolean);
-        if (!cards.length) return alert("أدخل كرتاً واحداً على الأقل");
+        const cards = [...new Set(document.getElementById("pool-cards").value.split(/\r?\n/).map(s => s.trim()).filter(Boolean))];
+        if (!cards.length) return alert("أدخل أسماء المستخدمين، اسماً واحداً في كل سطر.");
         if (!signedInUser) return alert("سجّل الدخول أولاً.");
         if (cards.length > 500) return alert("الحد الأقصى 500 كرت في كل دفعة.");
         const pool = document.getElementById("pool-select").value;
@@ -683,11 +683,11 @@
             document.getElementById("pool-cards").value = "";
             await addAdminNotification(
                 "تم شحن مخزون الكروت",
-                "أضيف " + result.added + " كرت إلى الخزينة " + pool + ".",
+                "أضيف " + result.added + " اسم مستخدم إلى الخزينة " + pool + ".",
                 "المكرر أو الموجود مسبقاً: " + result.duplicates,
                 "success"
             );
-            alert("تمت العملية: أضيف " + result.added + " كرت، وتم تجاوز " + result.duplicates + " كرت مكرر.");
+            alert("تمت العملية: أضيف " + result.added + " اسم مستخدم، وتم تجاوز " + result.duplicates + " اسم مكرر أو موجود مسبقاً.");
         } catch (error) {
             alert("تعذر رفع المخزون عبر خادم Vercel: " + (error.message || firebaseErrorMessage(error)));
         }
