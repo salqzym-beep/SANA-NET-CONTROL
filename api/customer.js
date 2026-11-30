@@ -4,7 +4,7 @@
  */
 const { initializeApp, cert, getApps } = require("firebase-admin/app");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
-const { createHmac, timingSafeEqual } = require("node:crypto");
+const { createHmac, timingSafeEqual, createHash } = require("node:crypto");
 
 function getApp() {
   if (getApps().length) return getApps()[0];
@@ -56,18 +56,34 @@ module.exports = async function handler(req, res) {
       const settings = settingsSnap.exists ? (settingsSnap.data().settings || {}) : {};
       if (settings["test-mode"] !== false) return reply(res, 503, { ok: false, error: "SERVICE_DISABLED", message: "الخدمات الفعلية غير مفعلة من لوحة التحكم." });
       const data = customerSnap.data();
+      const packages = Array.isArray(settings.loyaltyPackages) ? settings.loyaltyPackages : [];
+      const progress = data.loyaltyProgress && typeof data.loyaltyProgress === "object" ? data.loyaltyProgress : {};
+      const loyalty = settings.features && settings.features.loyalty ? packages.map(p => ({
+        id: p.id, name: p.name, current: Math.max(0, Number(progress[p.id] && progress[p.id].current) || 0),
+        target: Math.max(1, Math.floor(Number(p.targetCount) || 1)),
+        rewards: Math.max(0, Number(progress[p.id] && progress[p.id].rewards) || 0)
+      })) : [];
+      let wheel = { eligible: false, spunForCurrentCard: true };
+      const cardHash = String(data.latestCardHash || "");
+      const activePackage = packages.find(p => p && p.id === data.latestPackageId);
+      if (settings.features && settings.features.luckyWheel && cardHash && activePackage && activePackage.wheelEligible) {
+        const playId = createHash("sha256").update(session.sub + ":" + cardHash).digest("hex");
+        const playSnap = await db.collection("sanaNet").doc("wheelPlays").collection("items").doc(playId).get();
+        wheel = { eligible: true, spunForCurrentCard: playSnap.exists, packageName: activePackage.name || "" };
+      }
+      const walletSnap = settings.features && settings.features.wallet
+        ? await db.collection("sanaNet").doc("walletCards").collection("items").where("customerId", "==", session.sub).where("status", "==", "saved").limit(Math.max(1, Math.min(5, Number(settings.maxWalletCards) || 2))).get()
+        : null;
       return reply(res, 200, {
-        ok: true,
-        customerId: session.sub,
+        ok: true, customerId: session.sub,
         piggyMB: Math.max(0, Number(data.piggyMB) || 0),
         piggyBank: {
           currentMB: Math.max(0, Number(data.piggyMB) || 0),
           tiers: settings.features && settings.features.piggyBank && Array.isArray(settings.piggyTiers)
             ? settings.piggyTiers.map(t => ({ id: t.id, label: t.label, mb: Number(t.mb) || 0 })) : []
         },
-        walletCards: [],
-        loyalty: [],
-        wheel: { eligible: false, spunForCurrentCard: true },
+        walletCards: walletSnap ? walletSnap.docs.map(d => d.data().cardCode) : [],
+        loyalty, wheel,
         features: {
           wallet: !!(settings.features && settings.features.wallet),
           piggyBank: !!(settings.features && settings.features.piggyBank),
@@ -78,6 +94,64 @@ module.exports = async function handler(req, res) {
         piggyTiers: settings.features && settings.features.piggyBank && Array.isArray(settings.piggyTiers)
           ? settings.piggyTiers.map(t => ({ id: t.id, label: t.label, mb: Number(t.mb) || 0 })) : []
       });
+    }
+
+    if (action === "wheel-spin") {
+      const settingsSnap = await settingsRef.get();
+      const settings = settingsSnap.exists ? (settingsSnap.data().settings || {}) : {};
+      if (settings["test-mode"] !== false || !(settings.features && settings.features.luckyWheel)) {
+        return reply(res, 403, { ok: false, error: "WHEEL_DISABLED", message: "عجلة الحظ غير مفعلة من لوحة التحكم." });
+      }
+      const dailyKey = new Date().toISOString().slice(0, 10);
+      const customerDailyId = createHash("sha256").update(session.sub + ":" + dailyKey).digest("hex");
+      const customerSnap = await customerRef.get();
+      if (!customerSnap.exists || customerSnap.data().status !== "active") return reply(res, 403, { ok: false, error: "CUSTOMER_INACTIVE" });
+      const customerData = customerSnap.data();
+      const cardHash = String(customerData.latestCardHash || "");
+      const pkg = (Array.isArray(settings.loyaltyPackages) ? settings.loyaltyPackages : []).find(p => p && p.id === customerData.latestPackageId && p.wheelEligible);
+      if (!cardHash || !pkg) return reply(res, 403, { ok: false, error: "WHEEL_NOT_ELIGIBLE", message: "الباقة الحالية غير مؤهلة لعجلة الحظ." });
+      const playId = createHash("sha256").update(session.sub + ":" + cardHash).digest("hex");
+      const playRef = db.collection("sanaNet").doc("wheelPlays").collection("items").doc(playId);
+      const dailyRef = db.collection("sanaNet").doc("wheelDaily").collection("items").doc(dailyKey);
+      const stock = db.collection("sanaNet").doc("pools").collection("wheel_prizes");
+      const winRate = Math.max(0, Math.min(100, Number(settings.wheel && settings.wheel.winRate) || 0));
+      const maxWinners = Math.max(1, Math.floor(Number(settings.wheel && settings.wheel.maxDailyWinners) || 1));
+      const wantsWin = Math.random() * 100 < winRate;
+      const result = await db.runTransaction(async tx => {
+        const [freshCustomer, existingPlay, dailySnap, stockSnap] = await Promise.all([
+          tx.get(customerRef), tx.get(playRef), tx.get(dailyRef),
+          wantsWin ? tx.get(stock.where("status", "==", "available").limit(1)) : Promise.resolve(null)
+        ]);
+        if (!freshCustomer.exists || freshCustomer.data().status !== "active") throw new Error("CUSTOMER_INACTIVE");
+        if (String(freshCustomer.data().latestCardHash || "") !== cardHash) throw new Error("WHEEL_CARD_CHANGED");
+        if (existingPlay.exists) throw new Error("WHEEL_ALREADY_USED");
+        const winners = Math.max(0, Number(dailySnap.exists && dailySnap.data().winners) || 0);
+        const canWin = wantsWin && winners < maxWinners && stockSnap && !stockSnap.empty;
+        const prizeDoc = canWin ? stockSnap.docs[0] : null;
+        const prizeCode = prizeDoc && prizeDoc.data().card;
+        if (canWin && (typeof prizeCode !== "string" || !prizeCode.trim())) throw new Error("INVALID_STOCK_CARD");
+        tx.create(playRef, {
+          customerId: session.sub, cardHash, packageId: pkg.id, win: !!canWin,
+          prizeCard: canWin ? prizeCode : null, createdAt: FieldValue.serverTimestamp(), day: dailyKey
+        });
+        if (canWin) {
+          tx.update(prizeDoc.ref, { status: "issued", issuedTo: session.sub, issuedAt: FieldValue.serverTimestamp(), issuedBy: "customer-wheel", playId });
+          tx.set(dailyRef, { winners: winners + 1, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+          tx.create(db.collection("sanaNet").doc("customerLedger").collection("items").doc("wheel_" + playId), {
+            customerId: session.sub, type: "wheel_prize", packageId: pkg.id, card: prizeCode,
+            createdAt: FieldValue.serverTimestamp()
+          });
+          tx.create(db.collection("sanaNet").doc("notifications").collection("items").doc("wheel_" + playId), {
+            title: "فائز جديد في عجلة الحظ", message: "تم صرف كرت جائزة من عجلة الحظ.",
+            details: pkg.name || pkg.id, type: "success", customerId: session.sub,
+            createdAt: FieldValue.serverTimestamp(), source: "customer-api"
+          });
+        } else if (!dailySnap.exists) {
+          tx.create(dailyRef, { winners: 0, updatedAt: FieldValue.serverTimestamp() });
+        }
+        return { win: !!canWin, prizeLabel: canWin ? (pkg.name || "جائزة") : "حظاً أوفر في المرة القادمة", cardCode: canWin ? prizeCode : null };
+      });
+      return reply(res, 200, { ok: true, ...result, message: result.win ? "مبروك! تم صرف جائزتك." : "لم يحالفك الحظ هذه المرة." });
     }
 
     if (action === "piggy-claim") {
