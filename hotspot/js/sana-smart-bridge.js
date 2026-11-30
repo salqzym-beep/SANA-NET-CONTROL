@@ -191,8 +191,8 @@
                         <div style="display:flex;justify-content:space-between;align-items:center;background:#0f172a;padding:8px;border-radius:8px;margin-bottom:6px;font-size:13px;">
                             <span>كرت #${i + 1}: <b>${c.cardCode}</b></span>
                             <div style="display:flex;gap:4px;">
-                                <button class="sana-b sana-b-g" onclick="SanaBridge.useWallet(\${c.cardCode})">تفعيل</button>
-                                <button class="sana-b sana-b-r" onclick="SanaBridge.delWallet(\${c.cardCode})">حذف</button>
+                                <button class="sana-b sana-b-g" onclick="SanaBridge.useWallet(${c.cardCode})">تفعيل</button>
+                                <button class="sana-b sana-b-r" onclick="SanaBridge.delWallet(${c.cardCode})">حذف</button>
                             </div>
                         </div>
                     `).join("")}
