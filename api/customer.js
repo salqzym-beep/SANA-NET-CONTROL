@@ -51,7 +51,7 @@ module.exports = async function handler(req, res) {
     const action = String(body.action || "");
 
     if (action === "dashboard") {
-      const [customerSnap, settingsSnap] = await Promise.all([customerRef.get(), settingsRef.get()]);
+      const [customerSnap, settingsSnap, piggyClaimsSnap] = await Promise.all([customerRef.get(), settingsRef.get(), db.collection("sanaNet").doc("customerClaims").collection("items").where("customerId", "==", session.sub).limit(10).get()]);
       if (!customerSnap.exists || customerSnap.data().status !== "active") return reply(res, 403, { ok: false, error: "CUSTOMER_INACTIVE" });
       const settings = settingsSnap.exists ? (settingsSnap.data().settings || {}) : {};
       if (settings["test-mode"] !== false) return reply(res, 503, { ok: false, error: "SERVICE_DISABLED", message: "الخدمات الفعلية غير مفعلة من لوحة التحكم." });
@@ -83,6 +83,7 @@ module.exports = async function handler(req, res) {
             ? settings.piggyTiers.map(t => ({ id: t.id, label: t.label, mb: Number(t.mb) || 0 })) : []
         },
         walletCards: walletSnap ? walletSnap.docs.filter(d => d.data().status === "saved").sort((a,b) => (a.data().createdAt && a.data().createdAt.toMillis ? a.data().createdAt.toMillis() : 0) - (b.data().createdAt && b.data().createdAt.toMillis ? b.data().createdAt.toMillis() : 0)).map(d => ({ id: d.id, cardCode: d.data().cardCode })) : [],
+        piggyRequests: piggyClaimsSnap.docs.map(d => ({ id: d.id, requestId: d.data().requestId || d.id, tierId: d.data().tierId || "", status: d.data().status || "pending", cardCode: d.data().status === "approved" ? (d.data().card || "") : "", createdAt: d.data().createdAt && d.data().createdAt.toMillis ? d.data().createdAt.toMillis() : 0 })).sort((a,b) => b.createdAt-a.createdAt).slice(0,5),
         loyalty, wheel,
         features: {
           wallet: !!(settings.features && settings.features.wallet),
