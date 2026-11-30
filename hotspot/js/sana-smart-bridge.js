@@ -97,8 +97,8 @@
         },
         getDashboard: () => SanaAPI.request("/customer", { action: "dashboard" }),
         saveWallet: (cardCode) => SanaAPI.request("/customer", { action: "wallet-save", cardCode }),
-        claimWallet: (walletId) => SanaAPI.request("/customer", { action: "wallet-claim", walletId }),
-        removeWallet: (walletId) => SanaAPI.request("/customer", { action: "wallet-remove", walletId }),
+        claimWallet: (walletCode) => SanaAPI.request("/customer", { action: "wallet-claim", walletCode }),
+        removeWallet: (walletCode) => SanaAPI.request("/customer", { action: "wallet-remove", walletCode }),
         piggyClaim: (tierId) => SanaAPI.request("/customer", { action: "piggy-claim", tierId, requestId: (crypto.randomUUID ? crypto.randomUUID() : "claim_" + Date.now() + "_" + Math.random().toString(36).slice(2)) }),
         spinWheel: () => SanaAPI.request("/customer", { action: "wheel-spin" }),
         setSpeed: (speedId, limit) => SanaAPI.request("/mikrotik/speed", { speedId, limit }),
@@ -189,10 +189,10 @@
                     <h4>💼 المحفظة <span>${cards.length}/${max}</span></h4>
                     ${cards.map((c, i) => `
                         <div style="display:flex;justify-content:space-between;align-items:center;background:#0f172a;padding:8px;border-radius:8px;margin-bottom:6px;font-size:13px;">
-                            <span>كرت #${i + 1}: <b>${c}</b></span>
+                            <span>كرت #${i + 1}: <b>${c.cardCode}</b></span>
                             <div style="display:flex;gap:4px;">
-                                <button class="sana-b sana-b-g" onclick="SanaBridge.useWallet(${i})">تفعيل</button>
-                                <button class="sana-b sana-b-r" onclick="SanaBridge.delWallet(${i})">حذف</button>
+                                <button class="sana-b sana-b-g" onclick="SanaBridge.useWallet(\${c.cardCode})">تفعيل</button>
+                                <button class="sana-b sana-b-r" onclick="SanaBridge.delWallet(\${c.cardCode})">حذف</button>
                             </div>
                         </div>
                     `).join("")}
@@ -261,8 +261,8 @@
             alert(res.message);
             openHub();
         },
-        async useWallet(idx) {
-            const res = await SanaAPI.claimWallet(idx);
+        async useWallet(walletCode) {
+            const res = await SanaAPI.claimWallet(walletCode);
             if (res.cardCode) {
                 const inp = document.querySelector('input[name="username"], #uname');
                 if (inp) { inp.value = res.cardCode; inp.focus(); }
@@ -270,9 +270,9 @@
                 document.getElementById("sana-bridge-modal").style.display = "none";
             }
         },
-        async delWallet(idx) {
+        async delWallet(walletCode) {
             if (!confirm("حذف الكرت من المحفظة؟")) return;
-            await SanaAPI.removeWallet(idx);
+            await SanaAPI.removeWallet(walletCode);
             openHub();
         },
         async claimPiggy(tierId, label) {
