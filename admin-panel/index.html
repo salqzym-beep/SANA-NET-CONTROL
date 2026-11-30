@@ -353,7 +353,7 @@
           tx.update(customerRef,{piggyMB:balance-need,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
           tx.update(stock.docs[0].ref,{status:"issued",issuedTo:req.customerId,issuedAt:firebase.firestore.FieldValue.serverTimestamp(),issuedBy:"admin-piggy-approval",claimRequestId:id});
           tx.update(requestRef,{status:"approved",card:card,approvedBy:signedInUser.uid,approvedAt:firebase.firestore.FieldValue.serverTimestamp(),balanceAfterMB:balance-need});
-          tx.create(firestore.collection("sanaNet").doc("customerLedger").collection("items").doc("piggy_approval_"+id),{customerId:req.customerId,type:"piggy_claim",deltaMB:-need,balanceAfterMB:balance-need,tierId:req.tierId,requestId:req.requestId||id,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+          tx.set(firestore.collection("sanaNet").doc("customerLedger").collection("items").doc("piggy_approval_"+id),{customerId:req.customerId,type:"piggy_claim",deltaMB:-need,balanceAfterMB:balance-need,tierId:req.tierId,requestId:req.requestId||id,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
           tx.create(notificationsRef.doc("piggy_approved_"+id),{title:"تمت الموافقة على طلب الحصالة",message:"تم اعتماد الطلب وصرف كرت من المخزون.",details:req.tierId,type:"success",customerId:req.customerId,card:card,createdAt:firebase.firestore.FieldValue.serverTimestamp(),source:"admin-panel"});
           return {card:card,balanceAfterMB:balance-need};
         });
