@@ -76,7 +76,7 @@
     <div id="tab-piggy-requests" class="panel"><h3 style="color:#22d3ee">🪙 طلبات استلام رصيد الحصالة</h3><p style="color:#94a3b8;font-size:12px;margin:10px 0">لا يُخصم الرصيد ولا يُصرف الكرت إلا بعد موافقتك. الرفض لا يغيّر رصيد العميل.</p><div id="piggy-requests-list">جارٍ تحميل الطلبات...</div></div>
     <div id="tab-routers" class="panel">
         <h3 style="color:#22d3ee;margin-bottom:8px">📡 إضافة وإدارة أجهزة MikroTik</h3>
-        <p style="color:#fbbf24;font-size:13px;margin-bottom:14px">هذه المرحلة لإدارة بيانات الأجهزة فقط. الاتصال الفعلي واختبار الراوتر وتنفيذ الأوامر ستُفعّل بعد إكمال بقية الميزات.</p>
+        <p style="color:#fbbf24;font-size:13px;margin-bottom:14px">اربط الراوتر بالكلاود باتصال صادر من الراوتر نفسه؛ يعمل حتى مع Starlink CGNAT. بعد تنزيل ملف الربط واستيراده، ستظهر حالة الاتصال هنا.</p>
         <div class="grid-2">
             <div class="field"><label>اسم الشبكة / الراوتر</label><input id="router-name" maxlength="80" placeholder="الراوتر الرئيسي"></div>
             <div class="field"><label>عنوان IP أو DNS</label><input id="router-host" maxlength="253" placeholder="192.168.88.1"></div>
@@ -89,6 +89,7 @@
             <button class="btn btn-success" id="router-save-btn" onclick="saveRouter()">حفظ الراوتر</button>
             <button class="btn" onclick="resetRouterForm()">تفريغ الحقول</button>
             <button class="btn btn-warn" onclick="loadRouters()">تحديث القائمة</button>
+            <button class="btn" onclick="downloadRouterSetup()">⬇️ تحميل ملف ربط الراوتر بالكلاود</button>
         </div>
         <div id="router-message" role="status" style="font-size:13px;margin:10px 0;color:#94a3b8"></div>
         <div id="routers-list" style="overflow-x:auto"><p style="color:#94a3b8">افتح القسم لتحميل الأجهزة المسجلة.</p></div>
@@ -744,11 +745,38 @@
         const list = document.getElementById("routers-list");
         if (!routerRecords.length) { list.textContent = "لا توجد أجهزة مسجلة حتى الآن."; return; }
         list.innerHTML = '<table><thead><tr><th>الاسم</th><th>العنوان</th><th>المنفذ</th><th>المستخدم</th><th>الحالة</th><th>الاتصال</th><th>إجراءات</th></tr></thead><tbody>' +
-            routerRecords.map(r => '<tr><td>'+escapeRouterText(r.name)+'</td><td dir="ltr">'+escapeRouterText(r.host)+'</td><td>'+Number(r.port)+'</td><td>'+escapeRouterText(r.username||"—")+'</td><td>'+(r.enabled?"مفعّل":"موقوف")+'</td><td style="color:#fbbf24">لم يُختبر بعد</td><td>' +
+            routerRecords.map(r => '<tr><td>'+escapeRouterText(r.name)+'</td><td dir="ltr">'+escapeRouterText(r.host)+'</td><td>'+Number(r.port)+'</td><td>'+escapeRouterText(r.username||"—")+'</td><td>'+(r.enabled?"مفعّل":"موقوف")+'</td><td style="color:'+(r.connectionStatus==="online"?"#34d399":"#fbbf24")+'">'+(r.connectionStatus==="online"?"متصل":"بانتظار الربط")+(r.lastSeen&&r.lastSeen._seconds?"<br><small>"+new Date(r.lastSeen._seconds*1000).toLocaleString("ar")+"</small>":"")+'</td><td>' +
             '<button class="btn" onclick="editRouter(\''+escapeRouterText(r.id)+'\')">تعديل</button> '+
             '<button class="btn btn-warn" onclick="toggleRouter(\''+escapeRouterText(r.id)+'\')">'+(r.enabled?"إيقاف":"تفعيل")+'</button> '+
             '<button class="btn btn-danger" onclick="deleteRouter(\''+escapeRouterText(r.id)+'\')">حذف</button></td></tr>').join("")+'</tbody></table>';
     }
+    async function downloadRouterSetup() {
+        const selectedId = document.getElementById("router-edit-id").value;
+        const router = routerRecords.find(r => r.id === selectedId) || routerRecords[0];
+        if (!router) return routerMessage("أضف الراوتر واحفظه أولاً، ثم حمّل ملف الربط.", true);
+        try {
+            const token = await signedInUser.getIdToken(true);
+            const response = await fetch("/api/admin/routers/setup-script?id=" + encodeURIComponent(router.id), {
+                headers: { "Authorization": "Bearer " + token },
+                cache: "no-store"
+            });
+            if (!response.ok) {
+                const err = await response.json().catch(() => ({}));
+                throw new Error(err.message || err.error || "HTTP " + response.status);
+            }
+            const blob = await response.blob();
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "sana-net-cloud-link.rsc";
+            a.click();
+            URL.revokeObjectURL(url);
+            routerMessage("تم تجهيز ملف الربط الآمن للراوتر: " + router.name);
+        } catch (error) {
+            routerMessage("تعذر تجهيز ملف الربط: " + error.message, true);
+        }
+    }
+
     async function saveRouter() {
         const payload = { id:document.getElementById("router-edit-id").value||undefined,
             name:document.getElementById("router-name").value.trim(), host:document.getElementById("router-host").value.trim(),
@@ -757,7 +785,7 @@
         if(!payload.name||!payload.host) return routerMessage("أدخل اسم الراوتر وعنوان IP أو DNS.",true);
         if(!Number.isInteger(payload.port)||payload.port<1||payload.port>65535) return routerMessage("رقم المنفذ غير صالح.",true);
         try { document.getElementById("router-save-btn").disabled=true; await routerApi("/admin/routers","POST",payload);
-            resetRouterForm(); await loadRouters(); routerMessage("تم حفظ بيانات الراوتر. الاتصال الفعلي مؤجل للمرحلة التالية.");
+            resetRouterForm(); await loadRouters(); routerMessage("تم حفظ الراوتر. حمّل ملف الربط بالكلاود لتفعيل الاتصال الصادر.");
         } catch(error) { routerMessage("تعذر حفظ الراوتر: "+error.message,true); }
         finally { document.getElementById("router-save-btn").disabled=false; }
     }
