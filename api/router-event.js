@@ -42,7 +42,7 @@ module.exports = async function handler(req, res) {
   const suppliedSignature = String(req.headers["x-sana-signature"] || "");
   const timestampNumber = Number(timestamp);
   const nowSeconds = Math.floor(Date.now() / 1000);
-  if (!/^\\d{10}$/.test(timestamp) || !Number.isFinite(timestampNumber) ||
+  if (!/^[0-9]{10}$/.test(timestamp) || !Number.isFinite(timestampNumber) ||
       Math.abs(nowSeconds - timestampNumber) > 300) {
     return send(res, 401, { ok: false, error: "STALE_ROUTER_EVENT", message: "توقيت طلب الراوتر غير صالح أو انتهت صلاحيته." });
   }
@@ -58,7 +58,8 @@ module.exports = async function handler(req, res) {
   const routerId = String(body.routerId || "").trim();
   const cardCode = String(body.cardCode || "").trim();
   const eventType = String(body.eventType || "").trim();
-  const linkedCustomerId = String(body.customerId || "").trim();\n  const packageId = String(body.packageId || "").trim();
+  const linkedCustomerId = String(body.customerId || "").trim();
+  const packageId = String(body.packageId || "").trim();
   if (!/^[a-zA-Z0-9_-]{8,128}$/.test(eventId) ||
       !/^[a-zA-Z0-9_-]{4,128}$/.test(transactionId) ||
       !/^[a-zA-Z0-9_-]{2,80}$/.test(routerId) ||
