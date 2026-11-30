@@ -262,12 +262,22 @@
         }
 
         authError.textContent = "";
-        startNotifications();
-        startPiggyRequests();
+        // Open the existing admin panel as soon as the administrator is verified.
+        // Optional live feeds must never block the login transition.
         authScreen.style.display = "none";
         app.style.display = "block";
         session.innerHTML = `تم التحقق من حساب المدير — <button class="btn btn-danger" onclick="firebaseSignOut()">تسجيل الخروج</button>`;
         session.style.color = "#94a3b8";
+        try {
+            startNotifications();
+        } catch (error) {
+            console.error("تعذر بدء الإشعارات:", error);
+        }
+        try {
+            startPiggyRequests();
+        } catch (error) {
+            console.error("تعذر بدء طلبات الحصالة:", error);
+        }
 
         try {
             const snapshot = await settingsRef.get();
