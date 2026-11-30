@@ -226,7 +226,7 @@
                 throw new Error("تم تسجيل الطلب دون استلام حساب من Firebase. أعد المحاولة.");
             }
             if (user.uid !== ADMIN_UID) {
-                authError.textContent = "هذا الحساب ليس حساب مدير سنا نت المعتمد. تم رفض الدخول.";
+                authError.textContent = "تم التحقق من كلمة المرور، لكن معرّف الحساب لا يطابق المدير المعتمد. UID الحساب: " + user.uid + " — UID المعتمد: " + ADMIN_UID;
                 await firebaseAuth.signOut();
                 return;
             }
@@ -273,7 +273,7 @@
         if (user.uid !== ADMIN_UID) {
             authScreen.style.display = "flex";
             app.style.display = "none";
-            authError.textContent = "هذا الحساب ليس حساب مدير سنا نت المعتمد. تم رفض الدخول.";
+            authError.textContent = "تم تسجيل الدخول، لكن معرّف الحساب لا يطابق المدير المعتمد. UID الحساب: " + user.uid + " — UID المعتمد: " + ADMIN_UID;
             await firebaseAuth.signOut();
             return;
         }
