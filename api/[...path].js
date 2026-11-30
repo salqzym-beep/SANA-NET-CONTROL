@@ -65,6 +65,22 @@ module.exports = async function handler(req, res) {
 
   try {
     const app = getAdminApp();
+    if (req.method === "GET" && path === "/router/heartbeat") {
+      const expected = process.env.SANA_ROUTER_TOKEN || "";
+      const supplied = String(req.headers["x-router-token"] || "");
+      const routerId = String(req.query.routerId || "");
+      if (!expected || supplied.length !== expected.length ||
+          !require("node:crypto").timingSafeEqual(Buffer.from(supplied), Buffer.from(expected))) {
+        return reply(res, 401, { ok: false, error: "ROUTER_AUTH_FAILED" });
+      }
+      if (!/^[a-zA-Z0-9_-]{8,80}$/.test(routerId)) return reply(res, 400, { ok: false, error: "INVALID_ROUTER_ID" });
+      const db = getFirestore(app);
+      const ref = db.collection("sanaNet").doc("routers").collection("items").doc(routerId);
+      const snap = await ref.get();
+      if (!snap.exists || snap.data().enabled === false) return reply(res, 404, { ok: false, error: "ROUTER_NOT_REGISTERED" });
+      await ref.set({ connectionStatus: "online", lastSeen: FieldValue.serverTimestamp(), lastHeartbeatAt: FieldValue.serverTimestamp() }, { merge: true });
+      return reply(res, 200, { ok: true, status: "online", routerId });
+    }
     const authHeader = req.headers.authorization || "";
     const tokenMatch = authHeader.match(/^Bearer\s+(.+)$/i);
     if (!tokenMatch) {
@@ -82,31 +98,6 @@ module.exports = async function handler(req, res) {
     }
 
     const db = getFirestore(app);
-
-    // Router-initiated cloud heartbeat: works behind Starlink CGNAT.
-    if (req.method === "GET" && path === "/router/heartbeat") {
-      const expected = process.env.SANA_ROUTER_TOKEN || "";
-      const supplied = String(req.headers["x-router-token"] || "");
-      const routerId = String(req.query.routerId || "");
-      if (!expected || supplied.length !== expected.length ||
-          !require("node:crypto").timingSafeEqual(Buffer.from(supplied), Buffer.from(expected))) {
-        return reply(res, 401, { ok: false, error: "ROUTER_AUTH_FAILED" });
-      }
-      if (!/^[a-zA-Z0-9_-]{8,80}$/.test(routerId)) {
-        return reply(res, 400, { ok: false, error: "INVALID_ROUTER_ID" });
-      }
-      const ref = db.collection("sanaNet").doc("routers").collection("items").doc(routerId);
-      const snap = await ref.get();
-      if (!snap.exists || snap.data().enabled === false) {
-        return reply(res, 404, { ok: false, error: "ROUTER_NOT_REGISTERED" });
-      }
-      await ref.set({
-        connectionStatus: "online",
-        lastSeen: FieldValue.serverTimestamp(),
-        lastHeartbeatAt: FieldValue.serverTimestamp()
-      }, { merge: true });
-      return reply(res, 200, { ok: true, status: "online", routerId });
-    }
 
     if (req.method === "GET" && path === "/admin/routers/setup-script") {
       const authHeader = req.headers.authorization || "";
