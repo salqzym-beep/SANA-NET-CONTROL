@@ -125,8 +125,9 @@ module.exports = async function handler(req, res) {
         });
         return reply(res, 200, { ok: true, ...outcome, message: "تم حفظ الكرت في المحفظة." });
       }
-      const walletId = String(body.walletId || "");
-      if (!/^[a-zA-Z0-9_-]{8,160}$/.test(walletId)) return reply(res, 400, { ok: false, error: "INVALID_WALLET_CARD", message: "بيانات كرت المحفظة غير صالحة." });
+      const walletCode = String(body.walletCode || "").trim();
+      if (walletCode.length < 4 || walletCode.length > 128) return reply(res, 400, { ok: false, error: "INVALID_WALLET_CARD", message: "بيانات كرت المحفظة غير صالحة." });
+      const walletId = session.sub + "_" + createHash("sha256").update(walletCode).digest("hex");
       const walletRef = walletCollection.doc(walletId);
       const outcome = await db.runTransaction(async tx => {
         const walletSnap = await tx.get(walletRef);
