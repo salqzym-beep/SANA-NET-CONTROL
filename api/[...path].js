@@ -83,12 +83,66 @@ module.exports = async function handler(req, res) {
 
     const db = getFirestore(app);
 
+    // Router-initiated cloud heartbeat: works behind Starlink CGNAT.
+    if (req.method === "GET" && path === "/router/heartbeat") {
+      const expected = process.env.SANA_ROUTER_TOKEN || "";
+      const supplied = String(req.headers["x-router-token"] || "");
+      const routerId = String(req.query.routerId || "");
+      if (!expected || supplied.length !== expected.length ||
+          !require("node:crypto").timingSafeEqual(Buffer.from(supplied), Buffer.from(expected))) {
+        return reply(res, 401, { ok: false, error: "ROUTER_AUTH_FAILED" });
+      }
+      if (!/^[a-zA-Z0-9_-]{8,80}$/.test(routerId)) {
+        return reply(res, 400, { ok: false, error: "INVALID_ROUTER_ID" });
+      }
+      const ref = db.collection("sanaNet").doc("routers").collection("items").doc(routerId);
+      const snap = await ref.get();
+      if (!snap.exists || snap.data().enabled === false) {
+        return reply(res, 404, { ok: false, error: "ROUTER_NOT_REGISTERED" });
+      }
+      await ref.set({
+        connectionStatus: "online",
+        lastSeen: FieldValue.serverTimestamp(),
+        lastHeartbeatAt: FieldValue.serverTimestamp()
+      }, { merge: true });
+      return reply(res, 200, { ok: true, status: "online", routerId });
+    }
+
+    if (req.method === "GET" && path === "/admin/routers/setup-script") {
+      const authHeader = req.headers.authorization || "";
+      const tokenMatch = authHeader.match(/^Bearer\\s+(.+)$/i);
+      if (!tokenMatch) return reply(res, 401, { ok: false, error: "AUTH_REQUIRED" });
+      let setupUser;
+      try { setupUser = await getAuth(app).verifyIdToken(tokenMatch[1], true); }
+      catch { return reply(res, 401, { ok: false, error: "INVALID_TOKEN" }); }
+      if (setupUser.uid !== ADMIN_UID) return reply(res, 403, { ok: false, error: "ADMIN_ONLY" });
+      const routerId = String(req.query.id || "");
+      const secret = process.env.SANA_ROUTER_TOKEN || "";
+      if (!secret) return reply(res, 503, { ok: false, error: "ROUTER_BRIDGE_NOT_CONFIGURED", message: "مفتاح الربط غير مضبوط في بيئة Vercel." });
+      if (!/^[a-zA-Z0-9_-]{8,80}$/.test(routerId)) return reply(res, 400, { ok: false, error: "INVALID_ROUTER_ID" });
+      const routerRef = db.collection("sanaNet").doc("routers").collection("items").doc(routerId);
+      const routerSnap = await routerRef.get();
+      if (!routerSnap.exists || routerSnap.data().enabled === false) return reply(res, 404, { ok: false, error: "ROUTER_NOT_REGISTERED" });
+      const endpoint = "https://sana-net-control.vercel.app/api/router/heartbeat?routerId=" + encodeURIComponent(routerId);
+      const source = [
+        '# SANA NET - RouterOS 6.49+ outbound cloud link',
+        '/system script remove [find name="sana-net-cloud-link"]',
+        '/system scheduler remove [find name="sana-net-cloud-link"]',
+        '/system script add name="sana-net-cloud-link" policy=read,test source="/tool fetch url=\\\\\\"' + endpoint + '\\\\\" http-method=get http-header-field=\\\\\\"X-Router-Token: ' + secret + '\\\\\" keep-result=no"',
+        '/system scheduler add name="sana-net-cloud-link" start-time=startup interval=30s on-event="/system script run sana-net-cloud-link" policy=read,test',
+        '/system script run sana-net-cloud-link'
+      ].join("\\r\\n");
+      res.setHeader("Content-Type", "text/plain; charset=utf-8");
+      res.setHeader("Content-Disposition", 'attachment; filename="sana-net-cloud-link.rsc"');
+      return res.status(200).send(source);
+    }
+
     if (req.method === "GET" && path === "/admin/routers") {
       const snap = await db.collection("sanaNet").doc("routers").collection("items").orderBy("createdAt", "desc").get();
       return reply(res, 200, { ok: true, routers: snap.docs.map(doc => {
         const d = doc.data();
         return { id:doc.id, name:d.name, host:d.host, port:d.port, username:d.username||"", notes:d.notes||"",
-          enabled:d.enabled!==false, connectionStatus:"not-tested", createdAt:d.createdAt||null, updatedAt:d.updatedAt||null };
+          enabled:d.enabled!==false, connectionStatus:d.connectionStatus||"not-connected", lastSeen:d.lastSeen||null, createdAt:d.createdAt||null, updatedAt:d.updatedAt||null };
       }) });
     }
     if (req.method === "POST" && path === "/admin/routers") {
