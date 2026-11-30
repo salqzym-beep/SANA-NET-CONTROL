@@ -82,7 +82,7 @@ module.exports = async function handler(req, res) {
       return reply(res, 200, { ok: true, status: "online", routerId });
     }
     const authHeader = req.headers.authorization || "";
-    const tokenMatch = authHeader.match(/^Bearer\s+(.+)$/i);
+      const tokenMatch = authHeader.match(/^Bearer\s+(.+)$/i);
     if (!tokenMatch) {
       return reply(res, 401, { ok: false, error: "AUTH_REQUIRED", message: "سجّل دخول المدير أولاً." });
     }
@@ -101,7 +101,7 @@ module.exports = async function handler(req, res) {
 
     if (req.method === "GET" && path === "/admin/routers/setup-script") {
       const authHeader = req.headers.authorization || "";
-      const tokenMatch = authHeader.match(/^Bearer\\s+(.+)$/i);
+      const tokenMatch = authHeader.match(/^Bearer\s+(.+)$/i);
       if (!tokenMatch) return reply(res, 401, { ok: false, error: "AUTH_REQUIRED" });
       let setupUser;
       try { setupUser = await getAuth(app).verifyIdToken(tokenMatch[1], true); }
