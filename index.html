@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>لوحة إدارة سنا نت — قواعد البادئة وشحن الكروت</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif; }
+    body { margin: 0; background: #0b1222; color: #f8fafc; padding: 14px; }
+    .container { max-width: 1020px; margin: 0 auto; }
+    .header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; background: #111b33; border: 1px solid rgba(56, 189, 248, 0.28); padding: 14px 16px; border-radius: 14px; margin-bottom: 14px; }
+    .header h1 { margin: 0; font-size: 17px; color: #38bdf8; }
+    .badge { padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #1e293b; color: #e2e8f0; }
+    .badge.ok { background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.4); }
+    .badge.err { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.4); }
+    .card { background: #111b33; border: 1px solid rgba(148, 163, 184, 0.18); border-radius: 14px; padding: 14px 16px; margin-bottom: 14px; }
+    .card h2, .card h3 { margin: 0 0 10px; font-size: 15px; color: #38bdf8; }
+    .hint { font-size: 12px; color: #94a3b8; margin-bottom: 10px; line-height: 1.6; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-bottom: 10px; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 12px; color: #cbd5e1; font-weight: 600; }
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #0f172a; border: 1px solid rgba(148, 163, 184, 0.15); padding: 10px 12px; border-radius: 10px; cursor: pointer; font-size: 13px; }
+    .toggle-row input { width: 18px; height: 18px; accent-color: #10b981; cursor: pointer; }
+    .row-form { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+    input[type="text"], input[type="number"], textarea, select { background: #0f172a; color: #f8fafc; border: 1px solid #334155; border-radius: 8px; padding: 8px 10px; font-size: 13px; min-width: 120px; flex: 1; }
+    textarea { min-height: 95px; resize: vertical; width: 100%; }
+    button { border: none; border-radius: 8px; padding: 8px 12px; font-size: 13px; font-weight: 700; cursor: pointer; color: #fff; }
+    .btn-save { background: #0284c7; }
+    .btn-add { background: #10b981; }
+    .btn-del { background: #ef4444; padding: 6px 10px; font-size: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { border-bottom: 1px solid rgba(148, 163, 184, 0.15); padding: 8px 8px; text-align: right; vertical-align: middle; }
+    th { color: #94a3b8; font-weight: 700; }
+    .status-msg { font-size: 12.5px; margin-top: 8px; min-height: 18px; color: #34d399; font-weight: 600; }
+    .status-msg.err { color: #f87171; }
+    .pill { display: inline-block; background: rgba(56, 189, 248, 0.15); color: #7dd3fc; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1 id="topNetworkTitle">🎛️ لوحة إدارة سنا نت — قواعد البادئة وشحن الكروت</h1>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span id="fbStatusBadge" class="badge">جاري الاتصال بـ Firebase...</span>
+        <button type="button" class="btn-save" id="manualSyncBtn">حفظ ومزامنة الكل</button>
+      </div>
+    </div>
+    <div id="globalStatusMsg" class="status-msg" style="margin-top:-6px;margin-bottom:10px;"></div>
+
+    <!-- مفاتيح الصرف التلقائي والعجلة -->
+    <div class="card">
+      <h3>⚡ مفاتيح الصرف التلقائي والعجلة</h3>
+      <div class="grid">
+        <label class="toggle-row">
+          <span>🪙 صرف تلقائي للحصّالة عند بلوغ الحد</span>
+          <input type="checkbox" id="autoClaimPiggyToggle" />
+        </label>
+        <label class="toggle-row">
+          <span>🎁 صرف تلقائي للولاء عند إكمال العدد</span>
+          <input type="checkbox" id="autoClaimLoyaltyToggle" />
+        </label>
+        <label class="toggle-row">
+          <span>🎡 تفعيل عجلة الحظ (محاولة واحدة/كرت)</span>
+          <input type="checkbox" id="autoClaimWheelToggle" />
+        </label>
+      </div>
+    </div>
+
+    <!-- قواعد البادئات: الولاء + الحصالة + العجلة -->
+    <div class="card">
+      <h2>📌 قواعد البادئات (ولاء / حصالة / عجلة)</h2>
+      <div class="hint">
+        الربط يتم حسب <b>أول رقم/حرف في الكرت (البادئة)</b> وليس اسم الباقة:<br>
+        • <b>الولاء:</b> حدد البادئة (مثل <b>1</b>) وعدد الكروت المطلوبة (مثل <b>5</b> ليأخذ السادس مجاناً) واكتب <b>poolId المخزون</b> الذي تضيفه ليظهر في قائمة شحن الكروت.<br>
+        • <b>الحصالة:</b> حدد البادئة (مثل <b>2</b> يضيف <b>100</b> MB أو <b>3</b> يضيف <b>200</b> MB) وحد السحب (مثل <b>51200</b> MB لـ 50 قيقا) و<b>poolId المخزون</b>.<br>
+        • <b>العجلة:</b> حدد هل تدخل هذه البادئة للعجلة، ونسبة الفوز اليومية %، والحد الأقصى للفائزين في اليوم، و<b>poolId المخزون</b>.
+      </div>
+
+      <div class="grid">
+        <div class="field">
+          <label>بادئة الكرت (أول رقم/حرف)</label>
+          <input type="text" id="pDigitInput" placeholder="مثال: 1 أو 2 أو 3" maxlength="3" />
+        </div>
+        <div class="field">
+          <label>حالة الولاء للبادئة</label>
+          <select id="pLoyaltyEnabledSelect">
+            <option value="true">مفعّل (حساب عدد الكروت)</option>
+            <option value="false">معطّل</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>عدد الكروت المطلوبة للمجاني</label>
+          <input type="number" id="pLoyaltyCountInput" placeholder="مثال: 5" min="1" value="5" />
+        </div>
+        <div class="field">
+          <label>poolId مخزون الولاء (اكتب الاسم الذي تحدده)</label>
+          <input type="text" id="pLoyaltyPoolInput" placeholder="مثال: poolId1" value="" />
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="field">
+          <label>حالة الحصالة للبادئة</label>
+          <select id="pPiggyEnabledSelect">
+            <option value="true">مفعّلة (إضافة رصيد تلقائي)</option>
+            <option value="false">معطّلة</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>الإضافة للحصالة بكل كرت (MB)</label>
+          <input type="number" id="pPiggyAddMbInput" placeholder="مثال: 100 أو 200" min="0" value="100" />
+        </div>
+        <div class="field">
+          <label>حد السحب المستهدف (MB)</label>
+          <input type="number" id="pPiggyTargetMbInput" placeholder="مثال: 51200 لـ 50 قيقا" min="1" value="51200" />
+        </div>
+        <div class="field">
+          <label>poolId مخزون الحصالة</label>
+          <input type="text" id="pPiggyPoolInput" placeholder="مثال: piggy_50gb" value="piggy_50gb" />
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="field">
+          <label>دخول العجلة لهذه البادئة</label>
+          <select id="pWheelEnabledSelect">
+            <option value="false">غير مسموح</option>
+            <option value="true">مسموح (محاولة واحدة لكل كرت)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>نسبة الفوز في اليوم (%)</label>
+          <input type="number" id="pWheelRateInput" placeholder="0 - 100" min="0" max="100" value="25" />
+        </div>
+        <div class="field">
+          <label>الحد الأقصى للفائزين باليوم</label>
+          <input type="number" id="pWheelDailyMaxInput" placeholder="مثال: 10" min="0" value="10" />
+        </div>
+        <div class="field">
+          <label>poolId مخزون جوائز العجلة</label>
+          <input type="text" id="pWheelPoolInput" placeholder="مثال: wheel_prizes" value="wheel_prizes" />
+        </div>
+      </div>
+
+      <div class="row-form">
+        <button type="button" class="btn-add" id="addPrefixRuleBtn">حفظ / إضافة قاعدة البادئة</button>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>البادئة</th>
+            <th>الولاء</th>
+            <th>الحصالة (+MB / الحد / المخزون)</th>
+            <th>العجلة (نسبة / حد اليوم / المخزون)</th>
+            <th>حذف</th>
+          </tr>
+        </thead>
+        <tbody id="prefixRulesTableBody"></tbody>
+      </table>
+    </div>
+
+    <!-- شحن الكروت وإدارة المخزون -->
+    <div class="card">
+      <h2>🎟️ شحن كروت الجوائز في المخزون (sanaNetPrizeInventory)</h2>
+      <div class="hint">
+        تظهر في القائمة تلقائياً <b>مخزون الحصالة (`piggy_50gb`)</b> و<b>مخزون العجلة (`wheel_prizes`)</b>، بالإضافة إلى <b>أي مخزون ولاء تضيفه في قواعد البادئات</b>، ويمكنك أيضاً كتابة أي `poolId` يدوياً.
+      </div>
+      <div class="row-form">
+        <select id="quickPoolPresetSelect" style="max-width:270px;"></select>
+        <input type="text" id="invPoolIdInput" placeholder="معرّف القسم poolId" />
+        <button type="button" class="btn-save" id="loadPoolBtn">عرض كروت القسم</button>
+      </div>
+
+      <div class="field" style="margin-bottom:10px;">
+        <label>أدخل الكروت للشحن (كل كرت في سطر أو مفصول بفاصلة)</label>
+        <textarea id="invCardsTextarea" placeholder="CARD-50GB-01&#10;CARD-50GB-02&#10;CARD-50GB-03"></textarea>
+      </div>
+
+      <div class="row-form">
+        <button type="button" class="btn-add" id="appendCardsBtn">إضافة الكروت للمخزون</button>
+        <button type="button" class="btn-save" id="replaceCardsBtn">استبدال قائمة كروت القسم</button>
+      </div>
+
+      <h3 style="margin-top:12px;">📦 الكروت الحالية في القسم: <span id="activePoolLabel" class="pill">-</span> (<span id="activePoolCount">0</span> كرت)</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>رمز الكرت</th>
+            <th>حذف</th>
+          </tr>
+        </thead>
+        <tbody id="poolCardsTableBody"></tbody>
+      </table>
+    </div>
+
+    <!-- تعديل صفحة الدخول واسم الشبكة -->
+    <div class="card">
+      <h2>🌐 تعديل صفحة الدخول واسم الشبكة</h2>
+      <div class="grid">
+        <div class="field">
+          <label>اسم الشبكة</label>
+          <input type="text" id="networkNameInput" placeholder="مثال: شبكة سنا نت" />
+        </div>
+        <div class="field">
+          <label>مدة إنترنت الطوارئ (بالدقائق)</label>
+          <input type="number" id="emergencyMinutesInput" min="1" value="3" />
+        </div>
+      </div>
+      <div class="field" style="margin-bottom:10px;">
+        <label>عبارة الصباح (صفحة الدخول)</label>
+        <input type="text" id="greetingMorningInput" />
+      </div>
+      <div class="field" style="margin-bottom:10px;">
+        <label>عبارة المساء (صفحة الدخول)</label>
+        <input type="text" id="greetingEveningInput" />
+      </div>
+      <button type="button" class="btn-save" id="saveLoginNetworkBtn">حفظ تعديلات صفحة الدخول والشبكة</button>
+    </div>
+
+    <!-- سجل الجوائز المصروفة -->
+    <div class="card">
+      <h2>🏆 سجل الجوائز المصروفة (sanaNetPrizeClaims)</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>المستخدم</th>
+            <th>النوع</th>
+            <th>الكرت</th>
+            <th>الوقت</th>
+            <th>حذف</th>
+          </tr>
+        </thead>
+        <tbody id="claimsTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      collection,
+      getDocs,
+      deleteDoc
+    } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+    const DEFAULT_STATE = {
+      networkName: "شبكة سنا نت",
+      features: {
+        greeting: true, barcode: true, wallet: true, emergency: true,
+        piggyBank: true, loyalty: true, luckyWheel: true, speedControl: true, updateBlocker: true
+      },
+      autoClaim: {
+        piggyBank: true,
+        loyalty: true,
+        luckyWheel: true
+      },
+      pages: {
+        login: {
+          greetingMorning: "صباح الخير والبركة • لا إله إلا أنت سبحانك إني كنت من الظالمين",
+          greetingEvening: "مساء الخير والبركة • لا إله إلا أنت سبحانك إني كنت من الظالمين",
+          emergencyMinutes: 3,
+          emergencyResetHours: 24
+        }
+      },
+      wheel: { winRate: 25, maxDailyWinners: 10 },
+      prefixRules: [
+        {
+          digit: "1",
+          loyaltyEnabled: true,
+          loyaltyRequiredCount: 5,
+          loyaltyPool: "",
+          piggyEnabled: false,
+          piggyAddMB: 0,
+          piggyTargetMB: 51200,
+          piggyPool: "piggy_50gb",
+          wheelEnabled: false,
+          wheelWinRate: 25,
+          wheelMaxDailyWinners: 10,
+          wheelPool: "wheel_prizes"
+        },
+        {
+          digit: "2",
+          loyaltyEnabled: false,
+          loyaltyRequiredCount: 5,
+          loyaltyPool: "",
+          piggyEnabled: true,
+          piggyAddMB: 100,
+          piggyTargetMB: 51200,
+          piggyPool: "piggy_50gb",
+          wheelEnabled: true,
+          wheelWinRate: 25,
+          wheelMaxDailyWinners: 10,
+          wheelPool: "wheel_prizes"
+        },
+        {
+          digit: "3",
+          loyaltyEnabled: false,
+          loyaltyRequiredCount: 5,
+          loyaltyPool: "",
+          piggyEnabled: true,
+          piggyAddMB: 200,
+          piggyTargetMB: 51200,
+          piggyPool: "piggy_50gb",
+          wheelEnabled: true,
+          wheelWinRate: 25,
+          wheelMaxDailyWinners: 10,
+          wheelPool: "wheel_prizes"
+        }
+      ],
+      claims: []
+    };
+
+    let state = structuredClone(DEFAULT_STATE);
+    let db = null;
+    let configRef = null;
+    let currentPoolId = "piggy_50gb";
+    let currentPoolCards = [];
+
+    const badgeEl = document.getElementById("fbStatusBadge");
+    const msgEl = document.getElementById("globalStatusMsg");
+
+    function sanitizePoolId(poolId) {
+      return String(poolId || "").trim().replace(/[\/.#$\[\]]/g, "_");
+    }
+
+    function setMsg(text, isErr = false) {
+      if (!msgEl) return;
+      msgEl.textContent = text;
+      msgEl.className = isErr ? "status-msg err" : "status-msg";
+    }
+
+    function saveLocal() {
+      try {
+        localStorage.setItem("sana_admin_settings", JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function loadLocal() {
+      try {
+        const raw = localStorage.getItem("sana_admin_settings");
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        state = {
+          ...structuredClone(DEFAULT_STATE),
+          ...parsed,
+          features: { ...DEFAULT_STATE.features, ...(parsed.features || {}) },
+          autoClaim: { ...DEFAULT_STATE.autoClaim, ...(parsed.autoClaim || {}) },
+          pages: {
+            ...DEFAULT_STATE.pages,
+            ...(parsed.pages || {}),
+            login: { ...DEFAULT_STATE.pages.login, ...((parsed.pages && parsed.pages.login) || {}) }
+          },
+          wheel: { ...DEFAULT_STATE.wheel, ...(parsed.wheel || {}) },
+          prefixRules: Array.isArray(parsed.prefixRules) ? parsed.prefixRules : state.prefixRules,
+          claims: Array.isArray(parsed.claims) ? parsed.claims : []
+        };
+      } catch (e) {}
+    }
+
+    async function syncToFirebase() {
+      saveLocal();
+      if (!db || !configRef) {
+        setMsg("تم الحفظ محلياً (Firebase غير متصل).");
+        return;
+      }
+      try {
+        await setDoc(configRef, {
+          state: {
+            networkName: state.networkName,
+            features: state.features,
+            autoClaim: state.autoClaim,
+            pages: state.pages,
+            wheel: state.wheel,
+            prefixRules: state.prefixRules
+          },
+          updatedAt: new Date().toISOString()
+        }, { merge: true });
+        setMsg("تم حفظ التغييرات ومزامنتها مع Firebase بنجاح.");
+      } catch (err) {
+        console.error(err);
+        setMsg("تعذر المزامنة مع Firebase: " + err.message, true);
+      }
+    }
+
+    function renderPoolSelectOptions() {
+      const selectEl = document.getElementById("quickPoolPresetSelect");
+      if (!selectEl) return;
+
+      const options = [
+        { value: "piggy_50gb", label: "مخزون الحصالة (piggy_50gb)" },
+        { value: "wheel_prizes", label: "مخزون العجلة (wheel_prizes)" }
+      ];
+      const seen = new Set(options.map(o => o.value));
+
+      (state.prefixRules || []).forEach(rule => {
+        const lPool = sanitizePoolId(rule && rule.loyaltyPool);
+        if (lPool && !seen.has(lPool)) {
+          seen.add(lPool);
+          options.push({
+            value: lPool,
+            label: `مخزون ولاء بادئة ${rule.digit || ""} (${lPool})`
+          });
+        }
+      });
+
+      const activeClean = sanitizePoolId(currentPoolId);
+      if (activeClean && !seen.has(activeClean)) {
+        seen.add(activeClean);
+        options.push({
+          value: activeClean,
+          label: `مخزون مخصص (${activeClean})`
+        });
+      }
+
+      selectEl.innerHTML = options
+        .map(o => `<option value="${o.value}">${o.label}</option>`)
+        .join("");
+
+      if (activeClean && seen.has(activeClean)) {
+        selectEl.value = activeClean;
+      }
+    }
+
+    function renderAll() {
+      document.getElementById("topNetworkTitle").textContent = `🎛️ لوحة إدارة ${state.networkName || "سنا نت"} — قواعد البادئة وشحن الكروت`;
+      document.getElementById("autoClaimPiggyToggle").checked = state.autoClaim.piggyBank !== false;
+      document.getElementById("autoClaimLoyaltyToggle").checked = state.autoClaim.loyalty !== false;
+      document.getElementById("autoClaimWheelToggle").checked = state.autoClaim.luckyWheel !== false;
+
+      document.getElementById("networkNameInput").value = state.networkName || "";
+      document.getElementById("greetingMorningInput").value = state.pages.login.greetingMorning || "";
+      document.getElementById("greetingEveningInput").value = state.pages.login.greetingEvening || "";
+      document.getElementById("emergencyMinutesInput").value = state.pages.login.emergencyMinutes ?? 3;
+
+      document.getElementById("invPoolIdInput").value = currentPoolId;
+      renderPoolSelectOptions();
+
+      renderPrefixRules();
+      renderClaims();
+      renderPoolCards();
+    }
+
+    function renderPrefixRules() {
+      const tbody = document.getElementById("prefixRulesTableBody");
+      const list = state.prefixRules || [];
+      tbody.innerHTML = list.length ? list.map((r, i) => `
+        <tr>
+          <td><b>${r.digit ?? ""}</b></td>
+          <td>${r.loyaltyEnabled ? `مفعّل (بعد ${r.loyaltyRequiredCount || 5} كروت${r.loyaltyPool ? " → " + r.loyaltyPool : " • أضف poolId"})` : "معطّل"}</td>
+          <td>${r.piggyEnabled ? `+${r.piggyAddMB || 0} MB / حد ${r.piggyTargetMB || 51200} MB (${r.piggyPool || "piggy_50gb"})` : "معطّل"}</td>
+          <td>${r.wheelEnabled ? `مسموح (${r.wheelWinRate ?? 25}% / حد يومي ${r.wheelMaxDailyWinners ?? 10} / ${r.wheelPool || "wheel_prizes"})` : "غير مسموح"}</td>
+          <td><button type="button" class="btn-del" data-del-list="prefixRules" data-index="${i}">حذف</button></td>
+        </tr>
+      `).join("") : `<tr><td colspan="5" style="text-align:center;color:#94a3b8;">لا توجد قواعد بادئات مضافة</td></tr>`;
+    }
+
+    function renderClaims() {
+      const tbody = document.getElementById("claimsTableBody");
+      const list = state.claims || [];
+      tbody.innerHTML = list.length ? list.map((c, i) => `
+        <tr>
+          <td>${c.username ?? ""}</td>
+          <td>${c.prizeType ?? c.sectionName ?? ""}</td>
+          <td><b>${c.cardCode ?? ""}</b></td>
+          <td>${c.createdAt ? String(c.createdAt).replace("T", " ").slice(0, 16) : ""}</td>
+          <td><button type="button" class="btn-del" data-del-list="claims" data-index="${i}" data-doc-id="${c._docId || ""}">حذف</button></td>
+        </tr>
+      `).join("") : `<tr><td colspan="5" style="text-align:center;color:#94a3b8;">لا توجد عمليات صرف</td></tr>`;
+    }
+
+    function renderPoolCards() {
+      const safeId = sanitizePoolId(currentPoolId);
+      document.getElementById("activePoolLabel").textContent = safeId || "-";
+      document.getElementById("activePoolCount").textContent = String(currentPoolCards.length);
+      const tbody = document.getElementById("poolCardsTableBody");
+      tbody.innerHTML = currentPoolCards.length ? currentPoolCards.map((card, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td><b>${card}</b></td>
+          <td><button type="button" class="btn-del" data-del-pool-card="${i}">حذف</button></td>
+        </tr>
+      `).join("") : `<tr><td colspan="3" style="text-align:center;color:#94a3b8;">لا توجد كروت في هذا القسم حالياً</td></tr>`;
+    }
+
+    async function loadPoolInventory(poolId) {
+      const cleanId = sanitizePoolId(poolId || currentPoolId || "piggy_50gb");
+      currentPoolId = cleanId;
+      document.getElementById("invPoolIdInput").value = cleanId;
+      renderPoolSelectOptions();
+      if (!db) {
+        currentPoolCards = [];
+        renderPoolCards();
+        return;
+      }
+      try {
+        const snap = await getDoc(doc(db, "sanaNetPrizeInventory", cleanId));
+        currentPoolCards = snap.exists() && Array.isArray(snap.data().cards) ? snap.data().cards.slice() : [];
+        renderPoolCards();
+      } catch (e) {
+        console.error(e);
+        setMsg("تعذر قراءة مخزون القسم: " + e.message, true);
+      }
+    }
+
+    async function savePoolInventory(cardsList) {
+      const cleanId = sanitizePoolId(document.getElementById("invPoolIdInput").value || currentPoolId);
+      if (!cleanId) return setMsg("أدخل معرّف القسم poolId أولاً.", true);
+      currentPoolId = cleanId;
+      currentPoolCards = cardsList.slice();
+      renderPoolSelectOptions();
+      renderPoolCards();
+
+      if (!db) return setMsg("Firebase غير متصل لحفظ المخزون.", true);
+      try {
+        await setDoc(doc(db, "sanaNetPrizeInventory", cleanId), {
+          poolId: cleanId,
+          cards: currentPoolCards,
+          updatedAt: new Date().toISOString()
+        }, { merge: true });
+        setMsg(`تم تحديث مخزون القسم (${cleanId}). العدد الحالي: ${currentPoolCards.length}`);
+      } catch (e) {
+        console.error(e);
+        setMsg("تعذر حفظ المخزون في Firebase: " + e.message, true);
+      }
+    }
+
+    function parseCardsInput(rawText) {
+      return String(rawText || "")
+        .split(/[\n,،]+/)
+        .map(s => s.trim())
+        .filter(Boolean);
+    }
+
+    ["autoClaimPiggyToggle", "autoClaimLoyaltyToggle", "autoClaimWheelToggle"].forEach(id => {
+      document.getElementById(id)?.addEventListener("change", async () => {
+        state.autoClaim = {
+          piggyBank: !!document.getElementById("autoClaimPiggyToggle")?.checked,
+          loyalty: !!document.getElementById("autoClaimLoyaltyToggle")?.checked,
+          luckyWheel: !!document.getElementById("autoClaimWheelToggle")?.checked
+        };
+        await syncToFirebase();
+      });
+    });
+
+    document.getElementById("addPrefixRuleBtn")?.addEventListener("click", async () => {
+      const digit = document.getElementById("pDigitInput").value.trim();
+      if (!digit) return setMsg("أدخل بادئة الكرت (أول رقم أو حرف).", true);
+
+      const loyaltyPoolClean = sanitizePoolId(document.getElementById("pLoyaltyPoolInput").value || "");
+      const ruleObj = {
+        digit,
+        loyaltyEnabled: document.getElementById("pLoyaltyEnabledSelect").value === "true",
+        loyaltyRequiredCount: Math.max(1, Number(document.getElementById("pLoyaltyCountInput").value || 5)),
+        loyaltyPool: loyaltyPoolClean,
+        piggyEnabled: document.getElementById("pPiggyEnabledSelect").value === "true",
+        piggyAddMB: Math.max(0, Number(document.getElementById("pPiggyAddMbInput").value || 0)),
+        piggyTargetMB: Math.max(1, Number(document.getElementById("pPiggyTargetMbInput").value || 51200)),
+        piggyPool: sanitizePoolId(document.getElementById("pPiggyPoolInput").value || "piggy_50gb"),
+        wheelEnabled: document.getElementById("pWheelEnabledSelect").value === "true",
+        wheelWinRate: Math.max(0, Math.min(100, Number(document.getElementById("pWheelRateInput").value ?? 25))),
+        wheelMaxDailyWinners: Math.max(0, Number(document.getElementById("pWheelDailyMaxInput").value ?? 10)),
+        wheelPool: sanitizePoolId(document.getElementById("pWheelPoolInput").value || "wheel_prizes")
+      };
+
+      const existingIdx = state.prefixRules.findIndex(item => String(item.digit) === digit);
+      if (existingIdx >= 0) {
+        state.prefixRules[existingIdx] = ruleObj;
+      } else {
+        state.prefixRules.push(ruleObj);
+      }
+
+      if (loyaltyPoolClean) {
+        currentPoolId = loyaltyPoolClean;
+      }
+
+      document.getElementById("pDigitInput").value = "";
+      renderAll();
+      await syncToFirebase();
+      if (loyaltyPoolClean) {
+        await loadPoolInventory(loyaltyPoolClean);
+      }
+    });
+
+    document.getElementById("quickPoolPresetSelect")?.addEventListener("change", async (e) => {
+      const val = e.target.value;
+      document.getElementById("invPoolIdInput").value = val;
+      await loadPoolInventory(val);
+    });
+
+    document.getElementById("loadPoolBtn")?.addEventListener("click", async () => {
+      await loadPoolInventory(document.getElementById("invPoolIdInput").value);
+    });
+
+    document.getElementById("appendCardsBtn")?.addEventListener("click", async () => {
+      const incoming = parseCardsInput(document.getElementById("invCardsTextarea").value);
+      if (!incoming.length) return setMsg("أدخل كرتاً واحداً على الأقل للشحن.", true);
+      await savePoolInventory(currentPoolCards.concat(incoming));
+      document.getElementById("invCardsTextarea").value = "";
+    });
+
+    document.getElementById("replaceCardsBtn")?.addEventListener("click", async () => {
+      const replacement = parseCardsInput(document.getElementById("invCardsTextarea").value);
+      await savePoolInventory(replacement);
+      document.getElementById("invCardsTextarea").value = "";
+    });
+
+    document.getElementById("saveLoginNetworkBtn")?.addEventListener("click", async () => {
+      state.networkName = document.getElementById("networkNameInput").value.trim() || "شبكة سنا نت";
+      state.pages.login.greetingMorning = document.getElementById("greetingMorningInput").value.trim();
+      state.pages.login.greetingEvening = document.getElementById("greetingEveningInput").value.trim();
+      state.pages.login.emergencyMinutes = Math.max(1, Number(document.getElementById("emergencyMinutesInput").value || 3));
+      renderAll();
+      await syncToFirebase();
+    });
+
+    document.addEventListener("click", async (event) => {
+      const poolDelBtn = event.target.closest("[data-del-pool-card]");
+      if (poolDelBtn) {
+        const cardIdx = Number(poolDelBtn.getAttribute("data-del-pool-card"));
+        if (!isNaN(cardIdx) && currentPoolCards[cardIdx] !== undefined) {
+          const updated = currentPoolCards.slice();
+          updated.splice(cardIdx, 1);
+          await savePoolInventory(updated);
+        }
+        return;
+      }
+
+      const delBtn = event.target.closest("[data-del-list]");
+      if (!delBtn) return;
+
+      const listKey = delBtn.getAttribute("data-del-list");
+      const idx = Number(delBtn.getAttribute("data-index"));
+      const docId = delBtn.getAttribute("data-doc-id");
+      if (!Array.isArray(state[listKey]) || isNaN(idx) || idx < 0 || idx >= state[listKey].length) return;
+
+      if (listKey === "claims" && db && docId) {
+        try {
+          await deleteDoc(doc(db, "sanaNetPrizeClaims", docId));
+        } catch (e) {
+          console.warn("Delete claim error:", e);
+        }
+      }
+
+      state[listKey].splice(idx, 1);
+      renderAll();
+      if (listKey === "claims") {
+        saveLocal();
+        setMsg("تم حذف السجل بنجاح.");
+      } else {
+        await syncToFirebase();
+      }
+    });
+
+    document.getElementById("manualSyncBtn")?.addEventListener("click", async () => {
+      await syncToFirebase();
+      await loadPoolInventory(currentPoolId);
+    });
+
+    async function loadClaimsFromFirestore() {
+      if (!db) return;
+      try {
+        const snap = await getDocs(collection(db, "sanaNetPrizeClaims"));
+        const list = [];
+        snap.forEach(d => list.push({ _docId: d.id, ...d.data() }));
+        list.sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+        state.claims = list;
+        renderClaims();
+      } catch (e) {
+        console.warn("Could not load claims:", e);
+      }
+    }
+
+    loadLocal();
+    renderAll();
+
+    try {
+      const firebaseConfig = {
+        apiKey: "AIzaSyAhKugM_eRQclWJXG64S3XhGduqHdowh3c",
+        authDomain: "salem-haraj.firebaseapp.com",
+        projectId: "salem-haraj",
+        storageBucket: "salem-haraj.firebasestorage.app",
+        messagingSenderId: "1046858725262",
+        appId: "1:1046858725262:web:0fb0b4140967d05e8196df"
+      };
+      const app = initializeApp(firebaseConfig, "sana-net-admin-panel");
+      db = getFirestore(app);
+      configRef = doc(db, "sanaNetAdmin", "config");
+
+      const snap = await getDoc(configRef);
+      if (snap.exists() && snap.data()?.state) {
+        const cloud = snap.data().state;
+        state = {
+          ...state,
+          ...cloud,
+          features: { ...state.features, ...(cloud.features || {}) },
+          autoClaim: { ...state.autoClaim, ...(cloud.autoClaim || {}) },
+          pages: {
+            ...state.pages,
+            ...(cloud.pages || {}),
+            login: { ...state.pages.login, ...((cloud.pages && cloud.pages.login) || {}) }
+          },
+          wheel: { ...state.wheel, ...(cloud.wheel || {}) },
+          prefixRules: Array.isArray(cloud.prefixRules) ? cloud.prefixRules : state.prefixRules
+        };
+        saveLocal();
+        renderAll();
+      }
+
+      badgeEl.textContent = "متصل بـ Firebase";
+      badgeEl.className = "badge ok";
+      await Promise.all([loadClaimsFromFirestore(), loadPoolInventory(currentPoolId)]);
+    } catch (err) {
+      console.error(err);
+      badgeEl.textContent = "وضع محلي / خطأ اتصال";
+      badgeEl.className = "badge err";
+      setMsg("تعذر الاتصال بـ Firebase، يتم العمل على الحفظ المحلي.", true);
+    }
+  </script>
+</body>
+</html>
